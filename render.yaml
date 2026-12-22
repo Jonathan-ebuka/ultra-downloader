@@ -1,0 +1,13 @@
+# Render Blueprint: New > Blueprint, pick this repo. The free plan sleeps
+# after 15 minutes idle and wakes on the next visit (about 30-60 seconds).
+services:
+  - type: web
+    name: ultra-downloader
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: MAX_FILE_MB
+        value: "1500"
+      - key: MAX_PARALLEL_DOWNLOADS
+        value: "2"

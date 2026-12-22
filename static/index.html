@@ -41,6 +41,8 @@
       --sky1: #5cc1ff; --sky2: #bfe6ff; --sky3: #eef8ff;
       --leaf1: #d4e6cd; --leaf2: #b8d2ae; --leaf-ink: #183f13; --leaf-edge: rgba(36, 92, 30, .5);
       --warn: #d9480f;
+      --dock: rgba(26, 26, 28, .88); --dock-on: rgba(255,255,255,.16); --dock-hi: rgba(255,255,255,.22);
+      --dock-edge: rgba(255,255,255,.1); --dock-ink: #f4f4f4; --dock-ink2: rgba(244,244,244,.72);
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -60,6 +62,7 @@
         --sky1: #2f9ef0; --sky2: #7cc9ff; --sky3: #c9ebff;
         --leaf1: #5d7a55; --leaf2: #44603d; --leaf-ink: #eaf6e4; --leaf-edge: rgba(190, 240, 170, .45);
         --warn: #ff8a5c;
+        --dock: rgba(20, 22, 24, .9); --dock-on: rgba(255,255,255,.18);
       }
     }
 
@@ -295,6 +298,37 @@
     details.item[open] .chev { transform: rotate(90deg); }
     details.item > p, details.item > .note { margin: 0; padding: 0 16px 14px 56px; color: var(--ink2); font-size: 15px; letter-spacing: -.2px; line-height: 1.4; }
     .foot { text-align: center; color: var(--ink3); font-size: 12px; margin-top: 26px; }
+
+    /* Floating tab bar with filled icons, a separate + button and a pill that grows out of it */
+    main { padding-bottom: calc(env(safe-area-inset-bottom) + 130px); }
+    .dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 14px);
+      display: flex; justify-content: center; align-items: flex-end; gap: 10px; pointer-events: none; }
+    .dock > * { pointer-events: auto; }
+    .tabs, .plus, .pop { background: var(--dock); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+      box-shadow: inset 0 1px 0 var(--dock-hi), inset 0 0 0 1px var(--dock-edge), 0 18px 36px -14px rgba(0,0,0,.45); }
+    .tabs { display: flex; gap: 2px; padding: 6px; border-radius: 34px; position: relative; }
+    .tab { width: 74px; height: 56px; border-radius: 28px; display: grid; place-items: center; color: var(--dock-ink2);
+      transition: background .25s, color .25s, transform .15s; }
+    .tab:active, .plus:active { transform: scale(.94); }
+    .tab.on { color: var(--dock-ink); background: var(--dock-on); box-shadow: inset 0 1px 0 var(--dock-hi), inset 0 0 0 1px var(--dock-edge); }
+    .plus { width: 68px; height: 68px; border-radius: 24px; display: grid; place-items: center; color: var(--dock-ink); transition: transform .15s; }
+    .pop { position: absolute; bottom: 82px; left: 50%; transform: translate(-50%, 16px) scale(.92); opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 8px; padding: 7px 7px 7px 20px; border-radius: 30px; white-space: nowrap;
+      transition: transform .45s cubic-bezier(.2,.9,.25,1.2), opacity .25s; }
+    .pop.on { transform: translate(-50%, 0) scale(1); opacity: 1; pointer-events: auto; }
+    .pop::after { content: ""; position: absolute; left: 50%; bottom: -12px; width: 46px; height: 14px; transform: translateX(-50%);
+      background: inherit; -webkit-mask: radial-gradient(12px 14px at 0 100%, transparent 98%, #000) left / 50% 100% no-repeat,
+                  radial-gradient(12px 14px at 100% 100%, transparent 98%, #000) right / 50% 100% no-repeat;
+      mask: radial-gradient(12px 14px at 0 100%, transparent 98%, #000) left / 50% 100% no-repeat,
+            radial-gradient(12px 14px at 100% 100%, transparent 98%, #000) right / 50% 100% no-repeat; }
+    .pop .msg { color: var(--dock-ink2); font-size: 16px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+    .pop button { height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 600; font-size: 16px; }
+    .pop .ghost { color: var(--dock-ink); background: var(--dock-on); }
+    .pop .solid { color: #111; background: linear-gradient(180deg, #fff, #ececec); box-shadow: inset 0 -1px 0 rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.25); }
+
+    .view[hidden] { display: none; }
+    .empty { text-align: center; color: var(--ink2); padding: 40px 20px; font-size: 15px; }
+    .when { color: var(--ink3); font-size: 12px; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -310,11 +344,9 @@
       <img src="/static/icon-180.png" alt="" />
       <div><b>Ultra</b><small>Downloader</small></div>
     </div>
-    <button class="orb glass rim" id="openSettings" aria-label="Settings">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9"/><path d="M18 7h2"/><circle cx="15.5" cy="7" r="2.3"/><path d="M4 17h3"/><path d="M12 17h8"/><circle cx="9.5" cy="17" r="2.3"/></svg>
-    </button>
   </header>
 
+  <div class="view" id="viewHome">
   <section class="hero glass rim">
     <h1>Save anything<br>from a link.</h1>
     <p class="lead">Videos, music and photos from almost any site.</p>
@@ -362,8 +394,33 @@
       <p>In Safari, tap Share, then Add to Home Screen. It opens full screen like an app, with its own icon.</p>
     </details>
   </div>
+  </div>
+
+  <div class="view" id="viewHistory" hidden>
+    <div class="label" style="margin-top:6px">Recent downloads</div>
+    <div id="history"></div>
+    <div class="note">Kept on this phone only. A file can be saved again for about an hour; after that, tapping it fetches it again.</div>
+  </div>
   <div class="foot">Ultra Downloader</div>
 </main>
+
+<nav class="dock" aria-label="Main">
+  <div class="tabs">
+    <button class="tab on" data-tab="home" aria-label="Home">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M11 2.6a1.6 1.6 0 0 1 2 0l7.6 6.3c.6.5.9 1.2.9 2V19a2.5 2.5 0 0 1-2.5 2.5H15v-5.2a3 3 0 0 0-6 0v5.2H5A2.5 2.5 0 0 1 2.5 19v-8.1c0-.8.3-1.5.9-2z"/></svg>
+    </button>
+    <button class="tab" data-tab="history" aria-label="Recent downloads">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2.5h8.6c.5 0 1 .2 1.4.6l3.9 3.9c.4.4.6.9.6 1.4V19a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 19V5A2.5 2.5 0 0 1 6 2.5zm2 9.5a1 1 0 0 0 0 2h8a1 1 0 0 0 0-2zm0 4a1 1 0 0 0 0 2h5a1 1 0 0 0 0-2zm6.5-12.3V8c0 .3.2.5.5.5h4.3z"/></svg>
+    </button>
+    <button class="tab" data-tab="settings" aria-label="Settings">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10.3 2.5h3.4l.6 2.6c.6.2 1.2.5 1.7.9l2.5-.8 1.7 2.9-2 1.8c.1.6.1 1.3 0 1.9l2 1.8-1.7 2.9-2.5-.8c-.5.4-1.1.7-1.7.9l-.6 2.6h-3.4l-.6-2.6c-.6-.2-1.2-.5-1.7-.9l-2.5.8-1.7-2.9 2-1.8a6 6 0 0 1 0-1.9l-2-1.8 1.7-2.9 2.5.8c.5-.4 1.1-.7 1.7-.9zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>
+    </button>
+    <div class="pop" id="pop" role="status"><span class="msg" id="popMsg"></span><span id="popBtns"></span></div>
+  </div>
+  <button class="plus" id="plus" aria-label="Paste a link and start">
+    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</nav>
 
 <div class="scrim" id="scrim"></div>
 
@@ -513,8 +570,77 @@ function renderSettings() {
   $("#shortcutUrl").textContent = location.origin + "/?url=";
 }
 function openSettings() { $("#settings").classList.add("on"); scrim.classList.add("on"); renderSettings(); }
-function closeSettings() { $("#settings").classList.remove("on"); if (!sheet.classList.contains("on")) scrim.classList.remove("on"); }
-$("#openSettings").onclick = openSettings;
+function closeSettings() {
+  $("#settings").classList.remove("on"); if (!sheet.classList.contains("on")) scrim.classList.remove("on");
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === ($("#viewHistory").hidden ? "home" : "history")));
+}
+/* ---------- tab bar ---------- */
+function setTab(t) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  $("#viewHome").hidden = t === "history";
+  $("#viewHistory").hidden = t !== "history";
+  if (t === "history") renderHistory();
+  if (t === "settings") openSettings();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => setTab(b.dataset.tab));
+// + pastes whatever link is copied and starts, or puts the cursor in the field.
+$("#plus").onclick = async () => {
+  setTab("home");
+  try {
+    const t = (await navigator.clipboard.readText()).trim();
+    if (looksLikeLink(t)) { urlIn.value = t; field.classList.add("has"); lookup(t); return; }
+  } catch {}
+  urlIn.focus();
+};
+
+/* Pill that grows out of the tab bar while a download runs with the sheet closed */
+let popJob = null;
+function setPop(msg, buttons) {
+  const pop = $("#pop");
+  if (!msg) { pop.classList.remove("on"); return; }
+  $("#popMsg").textContent = msg;
+  $("#popBtns").innerHTML = buttons || "";
+  pop.classList.add("on");
+  const v = $("#popView"), l = $("#popLater");
+  if (v) v.onclick = () => { setPop(null); sheet.classList.add("on"); scrim.classList.add("on"); };
+  if (l) l.onclick = () => { setPop(null); popJob = null; };
+}
+
+/* Recent downloads, kept on this phone */
+function getHistory() { try { return JSON.parse(localStorage.getItem("ud.history") || "[]"); } catch { return []; } }
+function addHistory(entry) {
+  const h = getHistory().filter((x) => x.id !== entry.id);
+  h.unshift(entry); localStorage.setItem("ud.history", JSON.stringify(h.slice(0, 30)));
+}
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "Just now"; if (m < 60) return m + " min ago";
+  const h = Math.round(m / 60); if (h < 24) return h + (h === 1 ? " hour ago" : " hours ago");
+  return new Date(t).toLocaleDateString();
+}
+function renderHistory() {
+  const h = getHistory();
+  $("#history").innerHTML = h.length ? `<div class="menu glass rim">${h.map((e, i) => `
+    <button class="item" data-h="${i}">
+      ${e.thumb ? `<img src="${thumbSrc(e.thumb)}" alt="" loading="lazy">` : ico(e.kind || "file")}
+      <span class="tx"><div class="t">${esc(e.title)}</div><div class="s">${esc(e.label)}</div><div class="when">${esc(ago(e.at))}</div></span>
+      <span class="mini">${ARROW}</span></button>`).join("")}</div>`
+    : `<div class="empty glass rim" style="border-radius:30px">Nothing yet. Paste a link on Home to start.</div>`;
+  $("#history").querySelectorAll("[data-h]").forEach((b) => b.onclick = async () => {
+    const e = h[+b.dataset.h];
+    if (Date.now() - e.at < 55 * 60000) {
+      try {
+        const r = await fetch("/api/jobs/" + e.id); const j = await r.json();
+        if (r.ok && j.status === "done") {
+          openSheet(e.label); setRing(100, "done"); $("#sheetTitle").textContent = "Ready to save";
+          $("#sheetSub").textContent = e.title; showSave(e.id, j, false); return;
+        }
+      } catch {}
+    }
+    setTab("home"); lastLookup = { url: "", at: 0 }; lookup(e.url, false);
+  });
+}
 $("#closeSettings").onclick = closeSettings;
 $("#sAuto").onchange = (e) => { settings.auto = e.target.checked; saveSettings(); };
 $("#sSave").onchange = (e) => { settings.save = e.target.checked; saveSettings(); };
@@ -644,25 +770,29 @@ function setRing(pct, state) {
     : state === "indet" ? "" : Math.round(pct) + "%";
 }
 function openSheet(title) {
+  setPop(null);
   $("#sheetTitle").textContent = title; $("#sheetSub").textContent = "Starting…"; $("#sheetAction").innerHTML = "";
   ringFg.style.stroke = ""; setRing(0, "indet"); sheet.classList.add("on"); scrim.classList.add("on");
 }
 function closeSheet() {
-  sheet.classList.remove("on"); clearTimeout(pollTimer);
+  sheet.classList.remove("on");
   if (!$("#settings").classList.contains("on")) scrim.classList.remove("on");
   out.querySelectorAll(".item").forEach((b) => b.disabled = false);
 }
 $("#closeSheet").onclick = closeSheet;
 scrim.onclick = () => { closeSettings(); closeSheet(); };
 
+let currentDl = null;
 async function start(d, opt, auto = false) {
   out.querySelectorAll(".item").forEach((b) => b.disabled = true);
+  currentDl = { url: d.url, title: d.title, thumb: d.thumbnail, label: opt.label, kind: opt.kind };
   openSheet(opt.label);
   try {
     const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: d.url, option: opt.id, media_url: opt.media_url || null, media_urls: opt.media_urls || null }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || "Couldn't start the download.");
+    popJob = j.id;
     poll(j.id, auto);
   } catch (e) { failSheet(e.message); }
 }
@@ -680,7 +810,8 @@ async function poll(id, auto = false) {
     const r = await fetch("/api/jobs/" + id); j = await r.json();
     if (!r.ok) return failSheet(j.detail);
   } catch { pollTimer = setTimeout(() => poll(id, auto), 1500); return; }
-  if (j.status === "error") return failSheet(j.error);
+  const hidden = !sheet.classList.contains("on");
+  if (j.status === "error") { popJob = null; if (hidden) setPop("Download failed", '<button class="solid" id="popView">See why</button>'); return failSheet(j.error); }
   if (j.status === "done") {
     setRing(100, "done");
     const many = (j.files || []).length > 1;
@@ -688,6 +819,8 @@ async function poll(id, auto = false) {
     $("#sheetSub").textContent = many ? fmtSize(j.files.reduce((a, f) => a + f.size, 0)) : [j.file_name, fmtSize(j.size)].filter(Boolean).join(" · ");
     out.querySelectorAll(".item").forEach((b) => b.disabled = false);
     showSave(id, j, auto);
+    if (currentDl) addHistory({ ...currentDl, id, at: Date.now() });
+    if (hidden && popJob === id) setPop("Ready", '<button class="ghost" id="popLater">Later</button><button class="solid" id="popView">Save</button>');
     return;
   }
   if (j.status === "processing") {
@@ -698,6 +831,8 @@ async function poll(id, auto = false) {
   } else {
     setRing(0, "indet"); $("#sheetSub").textContent = "Downloading…";
   }
+  if (hidden && popJob === id) setPop(j.progress ? `Downloading ${Math.round(j.progress)}%` : "Downloading…", '<button class="solid" id="popView">View</button>');
+  else setPop(null);
   pollTimer = setTimeout(() => poll(id, auto), 1000);
 }
 

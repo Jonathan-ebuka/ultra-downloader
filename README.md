@@ -49,6 +49,7 @@ Sites change often, so redeploy now and then to pick up the newest yt-dlp and ga
 | `MAX_FILE_MB` | 1500 | Largest file the server will fetch |
 | `MAX_PARALLEL_DOWNLOADS` | 3 | Downloads running at once |
 | `JOB_TTL_SECONDS` | 3600 | How long finished files are kept |
+| `OUTBOUND_PROXY` | (none) | Optional proxy URL for sites that block cloud servers |
 
 ## Tests
 

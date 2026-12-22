@@ -15,6 +15,8 @@ gives something back:
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 from html.parser import HTMLParser
 from typing import Any
@@ -30,6 +32,7 @@ BROWSER_UA = (
     "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
 )
 
+OUTBOUND_PROXY = os.environ.get("OUTBOUND_PROXY") or None
 MAX_ENTRIES = 50
 VIDEO_HEIGHTS = [2160, 1440, 1080, 720, 480, 360]
 IMAGE_EXTS = {"jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "bmp"}
@@ -75,6 +78,8 @@ def _ytdlp_info(url: str) -> dict[str, Any] | None:
         "logger": _quiet_logger(),
         "socket_timeout": 20,
     }
+    if OUTBOUND_PROXY:
+        opts["proxy"] = OUTBOUND_PROXY
     try:
         with yt_dlp.YoutubeDL(opts) as ydl:
             info = ydl.extract_info(url, download=False)
@@ -86,6 +91,8 @@ def _ytdlp_info(url: str) -> dict[str, Any] | None:
             raise NothingFound(_friendly_ytdlp_error(msg)) from exc
         # Keep the reason, but let the other engines have a go first.
         return {"_error": _friendly_ytdlp_error(msg)}
+    except Exception:  # noqa: BLE001 - an extractor bug shouldn't stop the fallbacks
+        return None
     if not info:
         return None
 
@@ -120,6 +127,8 @@ def _ytdlp_info(url: str) -> dict[str, Any] | None:
     formats = info.get("formats") or []
     if not formats and info.get("url"):
         formats = [info]
+    if not formats:
+        return None
 
     heights = sorted(
         {f.get("height") for f in formats if f.get("height") and f.get("vcodec") not in (None, "none")},
@@ -181,6 +190,10 @@ def _pick_thumb(info: dict[str, Any]) -> str | None:
 def _friendly_ytdlp_error(msg: str) -> str:
     msg = msg.replace("ERROR: ", "")
     low = msg.lower()
+    if "not a bot" in low or "ip address is blocked" in low or "blocked from accessing" in low:
+        return "This site is blocking the server's network right now. Try again later, or set OUTBOUND_PROXY."
+    if "impersonat" in low:
+        return "This site needs browser impersonation, which isn't installed on the server."
     if "drm" in low:
         return "This video is protected by DRM, so it can't be downloaded."
     if "sign in" in low or "login" in low or "logged-in" in low or "cookies" in low:
@@ -202,7 +215,9 @@ def _friendly_ytdlp_error(msg: str) -> str:
 def _gallerydl_info(url: str) -> dict[str, Any] | None:
     try:
         proc = subprocess.run(
-            ["gallery-dl", "--simulate", "-j", "--range", f"1-{MAX_ENTRIES}", url],
+            ["gallery-dl", "--simulate", "-j", "--range", f"1-{MAX_ENTRIES}"]
+            + (["--proxy", OUTBOUND_PROXY] if OUTBOUND_PROXY else [])
+            + [url],
             capture_output=True,
             text=True,
             timeout=60,
@@ -412,6 +427,50 @@ def _direct_or_page(url: str) -> dict[str, Any] | None:
 
 # --------------------------------------------------------------------------
 
+_TWEET_RE = re.compile(r"^https?://(?:www\.|mobile\.)?(?:twitter|x)\.com/[^/]+/status/(\d+)", re.I)
+
+
+def _tweet_info(url: str) -> dict[str, Any] | None:
+    """X/Twitter often refuses servers, so ask the public FixTweet API instead."""
+    m = _TWEET_RE.match(url)
+    if not m:
+        return None
+    with http_client() as client:
+        resp = client.get(f"https://api.fxtwitter.com/status/{m.group(1)}")
+    if resp.status_code != 200:
+        return None
+    tweet = (resp.json() or {}).get("tweet") or {}
+    media = (tweet.get("media") or {}).get("all") or []
+    options = []
+    for item in media:
+        src = item.get("url")
+        if not src:
+            continue
+        kind = "image" if item.get("type") == "photo" else "video"
+        if kind == "image" and "name=" not in src:
+            src += ("&" if "?" in src else "?") + "name=orig"
+        options.append({
+            "id": f"page:{len(options)}",
+            "label": f"{'Photo' if kind == 'image' else 'Video'} {len(options) + 1}",
+            "kind": kind,
+            "media_url": src,
+            "preview": item.get("thumbnail_url") or (src if kind == "image" else None),
+        })
+    if not options:
+        return None
+    author = (tweet.get("author") or {}).get("screen_name")
+    text = " ".join((tweet.get("text") or "").split())[:140]
+    return {
+        "engine": "fxtwitter",
+        "kind": "single",
+        "title": text or f"Post by @{author}",
+        "thumbnail": options[0].get("preview"),
+        "uploader": f"@{author}" if author else None,
+        "options": options,
+        "entries": [],
+    }
+
+
 def get_info(url: str) -> dict[str, Any]:
     url = check_public_url(url)
     soft_error = None
@@ -420,6 +479,11 @@ def get_info(url: str) -> dict[str, Any]:
     if result and "_error" in result:
         soft_error = result["_error"]
         result = None
+    if not result:
+        try:
+            result = _tweet_info(url)
+        except (httpx.HTTPError, ValueError):
+            result = None
     if not result:
         result = _gallerydl_info(url)
     if not result:

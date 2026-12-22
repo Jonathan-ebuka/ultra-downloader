@@ -48,12 +48,13 @@ for url in links:
     rows.append((ok, url, detail))
     line = f"{'PASS' if ok else 'FAIL'} {url} | {detail} | {secs:.0f}s"
     print(line, flush=True)
-    if GH:
-        clean = detail.replace("\n", " ")[:400]
-        print(f"::{'notice' if ok else 'warning'} title={'PASS' if ok else 'FAIL'} {url}::{clean}", flush=True)
 
 passed = sum(r[0] for r in rows)
 print(f"\n{passed}/{len(rows)} links worked")
 if GH:
-    print(f"::notice title=SUMMARY::{passed}/{len(rows)} links worked")
+    # GitHub shows only 10 annotations per step, so put every result in one.
+    body = "%0A".join(
+        f"{'PASS' if ok else 'FAIL'} {url} | {d.replace(chr(10), ' ')[:250]}" for ok, url, d in rows
+    )
+    print(f"::notice title=SUMMARY {passed}/{len(rows)} links worked::{body}")
 sys.exit(0)

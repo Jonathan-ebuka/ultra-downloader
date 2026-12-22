@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 
 import yt_dlp
 
-from .extract import _friendly_ytdlp_error, _quiet_logger, http_client
+from .extract import OUTBOUND_PROXY, _friendly_ytdlp_error, _quiet_logger, http_client
 from .safety import check_public_url
 
 MAX_BYTES = int(os.environ.get("MAX_FILE_MB", "1500")) * 1024 * 1024
@@ -192,6 +192,8 @@ def _run_ytdlp(job: Job, arg: str):
         "concurrent_fragment_downloads": 4,
         "trim_file_name": 120,
     }
+    if OUTBOUND_PROXY:
+        opts["proxy"] = OUTBOUND_PROXY
     with yt_dlp.YoutubeDL(opts) as ydl:
         ydl.download([job.url])
 
@@ -206,6 +208,8 @@ def _run_gallerydl(job: Job, arg: str):
         cmd += ["--range", arg]
     else:
         cmd += ["--range", "1-50"]
+    if OUTBOUND_PROXY:
+        cmd += ["--proxy", OUTBOUND_PROXY]
     cmd.append(job.url)
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
     if proc.returncode not in (0, 4) and not any(job.dir.iterdir()):

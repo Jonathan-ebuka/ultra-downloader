@@ -28,13 +28,21 @@ const info = {
   entries: [],
 };
 
+const gallery = {
+  url: "https://www.pinterest.com/user/board/", engine: "gallery-dl", kind: "single", source: "pinterest.com",
+  title: "Warm light, a board of 12 photos", uploader: "studio.lagos", thumbnail: "https://example.com/1.jpg",
+  options: [{ id: "gdl:all", label: "All 12 items (ZIP)", kind: "file" },
+    ...[1, 2, 3, 4].map((i) => ({ id: "gdl:" + i, label: `Item ${i} (jpg)`, kind: "image", preview: `https://example.com/${i}.jpg` }))],
+  entries: [],
+};
+let current = info;
 let jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
 
 async function shoot(scheme, name, steps, saved = null) {
   const ctx = await webkit.launch().then((b) => b.newContext({ ...devices["iPhone 15 Pro"], deviceScaleFactor: 2, colorScheme: scheme }));
   if (saved) await ctx.addInitScript((v) => localStorage.setItem("ud.settings", v), JSON.stringify(saved));
   const page = await ctx.newPage();
-  await page.route("**/api/info", (r) => r.fulfill({ json: info }));
+  await page.route("**/api/info", (r) => r.fulfill({ json: current }));
   await page.route("**/api/thumb**", (r) => r.fulfill({ body: art, contentType: "image/svg+xml" }));
   await page.route("**/api/jobs", (r) => r.fulfill({ json: { id: "demo", status: "queued", progress: 0 } }));
   await page.route("**/api/jobs/demo", (r) => r.fulfill({ json: jobState }));
@@ -48,6 +56,8 @@ async function shoot(scheme, name, steps, saved = null) {
 
 const find = async (p) => { await p.fill("#url", info.url); await p.click("#go"); await p.waitForSelector(".media"); };
 
+await shoot("light", "12-gallery-light", async (p) => { current = gallery; await find(p); await p.waitForTimeout(800); current = info; });
+await shoot("dark", "13-gallery-dark", async (p) => { current = gallery; await find(p); await p.waitForTimeout(800); current = info; });
 await shoot("light", "1-home-light", async () => {});
 await shoot("light", "2-result-light", find);
 await shoot("dark", "3-result-dark", find);

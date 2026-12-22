@@ -65,6 +65,8 @@ try:
     ok = bool(r and r["options"])
     rows.append((ok, "instagram embed fallback", f"{len(r['options']) if r else 0} video(s) found"))
     print(f"{'PASS' if ok else 'FAIL'} instagram embed fallback", flush=True)
+    if GH:
+        print(f"::notice title=IG-EMBED {'PASS' if ok else 'FAIL'}::{len(r['options']) if r else 0} video(s) found", flush=True)
 except Exception as exc:  # noqa: BLE001
     rows.append((False, "instagram embed fallback", f"error: {exc}"))
 

@@ -33,7 +33,7 @@
 
       /* Liquid Glass material */
       --glass: rgba(255, 255, 255, .52);
-      --glass-strong: rgba(250, 250, 252, .88);
+      --glass-strong: rgba(250, 250, 252, .95);
       --glass-edge: rgba(255, 255, 255, .85);
       --glass-shade: rgba(0, 0, 0, .08);
       --glass-blur: blur(28px) saturate(185%);
@@ -51,7 +51,7 @@
         --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --pink: #ff375f;
         --purple: #bf5af2; --teal: #40c8e0; --red: #ff453a; --indigo: #5e5ce6;
         --glass: rgba(40, 40, 46, .48);
-        --glass-strong: rgba(36, 36, 40, .88);
+        --glass-strong: rgba(34, 34, 38, .95);
         --glass-edge: rgba(255, 255, 255, .22);
         --glass-shade: rgba(0, 0, 0, .35);
         --shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 2px 8px rgba(0, 0, 0, .3);
@@ -75,13 +75,11 @@
         radial-gradient(60% 40% at 25% 92%, color-mix(in srgb, var(--teal) 34%, transparent), transparent 72%),
         radial-gradient(40% 30% at 80% 85%, color-mix(in srgb, var(--purple) 26%, transparent), transparent 70%),
         var(--bg);
-      animation: drift 24s ease-in-out infinite alternate; }
-    @keyframes drift { to { transform: translate(3%, 2%) scale(1.06); } }
+    }
     .art { position: fixed; inset: -10%; z-index: -1; background-size: cover; background-position: center;
       filter: blur(60px) saturate(1.6); opacity: 0; transform: scale(1.1); transition: opacity .6s; pointer-events: none; }
     .art.on { opacity: .6; }
-    @media (prefers-reduced-motion: reduce) { .wall { animation: none; } }
-
+    
     /* The glass itself: blur + tint + a bright rim and a soft inner shine. */
     .glass {
       position: relative;
@@ -178,7 +176,7 @@
     .banner svg { color: var(--red); flex: none; margin-top: 1px; }
 
     /* Bottom sheet for a running download */
-    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
+    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
     .scrim.on { opacity: 1; pointer-events: auto; }
     .sheet { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 6;
       max-width: 544px; margin: 0 auto; border-radius: 34px; padding: 8px 20px 20px;

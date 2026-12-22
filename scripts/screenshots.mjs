@@ -64,6 +64,11 @@ await shoot("light", "7-settings-light", async (p) => { await p.click("#openSett
   { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
 await shoot("dark", "8-settings-dark", async (p) => { await p.click("#openSettings"); await p.waitForTimeout(700); },
   { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
+await shoot("light", "11-share-steps-light", async (p) => {
+  await p.click("#openSettings"); await p.waitForTimeout(500);
+  const d = p.locator("#settings details summary"); await d.click(); await d.scrollIntoViewIfNeeded();
+  await p.locator("#shortcutUrl").scrollIntoViewIfNeeded();
+}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
 await shoot("light", "9-auto-on-light", async () => {}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
 await shoot("light", "10-shared-link-autostart", async (p) => {
   jobState = { id: "demo", status: "downloading", progress: 38, speed: "3.1MiB/s", eta: 9 };

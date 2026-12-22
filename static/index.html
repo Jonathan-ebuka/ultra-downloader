@@ -380,15 +380,16 @@
           <svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
         </summary>
         <div class="note" style="margin:0;padding:0 16px 14px 60px">
-          Make a Shortcut once, then tap Share in TikTok, Instagram, Pinterest or any app and pick it.
+          You set this up once. After that, you can send a link here from TikTok, Instagram, Pinterest or any other app.
           <ol>
-            <li>Open Shortcuts and tap +.</li>
-            <li>Tap the (i) button and turn on Show in Share Sheet. Set it to receive URLs.</li>
-            <li>Add the action URL Encode with Shortcut Input.</li>
-            <li>Add the action URL with <code id="shortcutUrl"></code> followed by the URL Encoded Text.</li>
-            <li>Add Open URLs, and name it Ultra Download.</li>
+            <li>Open the Shortcuts app on your iPhone. It comes with the phone.</li>
+            <li>Tap the + button at the top right.</li>
+            <li>Tap Add Action, type Open URLs in the search box, and tap it.</li>
+            <li>Tap the faded word URL in that action and type this address: <code id="shortcutUrl"></code></li>
+            <li>Without adding a space, tap Shortcut Input in the bar above the keyboard.</li>
+            <li>Tap the name at the top, call it Ultra Download, then turn on Show in Share Sheet and tap Done.</li>
           </ol>
-          With Auto-download on, the download starts as soon as the page opens.
+          To use it, open a post in any app, tap Share, and pick Ultra Download. You may need to tap More or scroll the row of apps to find it the first time. With Auto-download on, the download starts as soon as this page opens.
         </div>
       </details>
     </div>
@@ -634,7 +635,16 @@ async function poll(id, auto = false) {
 }
 
 // Open with ?url=… (handy for an iOS Shortcut on the Share sheet).
-const q = new URLSearchParams(location.search).get("url");
+// Take everything after "?url=" as the link. A Shortcut sends the link as it is,
+// so it may hold its own "?", "&" or "#" that would otherwise be cut off.
+function linkFromAddress() {
+  const m = /[?&]url=/.exec(location.search);
+  if (!m) return null;
+  let raw = location.search.slice(m.index + m[0].length) + location.hash;
+  if (/^https?%3A/i.test(raw)) { try { raw = decodeURIComponent(raw); } catch {} }
+  return raw.trim() || null;
+}
+const q = linkFromAddress();
 renderAutoNote();
 if (q) {
   history.replaceState(null, "", location.pathname); // so a refresh doesn't download it again

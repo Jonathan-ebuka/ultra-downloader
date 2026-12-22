@@ -135,7 +135,7 @@
     .row2 { display: flex; gap: 10px; margin-top: 14px; align-items: center; }
     /* Pill with a round glossy badge at the start */
     .paste { flex: 1; height: 54px; border-radius: 27px; display: flex; align-items: center; gap: 10px; padding: 0 16px 0 5px;
-      font-weight: 600; font-size: 16px; transition: transform .15s; }
+      font-weight: 600; font-size: 16px; transition: transform .15s; white-space: nowrap; }
     .paste:active { transform: scale(.97); }
     .badge { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none;
       background: radial-gradient(circle at 40% 30%, #4a4f57, #1c1f24 70%); color: #fff;
@@ -259,6 +259,9 @@
       box-shadow: inset 0 1.5px 0 rgba(255,255,255,.75), inset 0 -2px 4px rgba(0,0,0,.06), 0 0 0 1px var(--leaf-edge), 0 12px 24px -12px rgba(40,90,30,.55);
       transition: transform .15s; }
     .save:active { transform: scale(.97); }
+    .save.alt { margin-top: 10px; height: 50px; font-size: 16px; color: var(--ink); background: var(--knob);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 0 0 1px var(--line), 0 6px 14px -8px rgba(0,0,0,.3); }
+    .save:disabled { opacity: .6; }
     .hint { text-align: center; color: var(--ink2); font-size: 13px; margin-top: 10px; letter-spacing: -.1px; }
 
     .sheet.tall { top: calc(env(safe-area-inset-top) + 40px); bottom: 0; left: 0; right: 0; border-radius: 38px 38px 0 0; padding: 10px 0 0;
@@ -327,7 +330,7 @@
     <div class="row2">
       <button class="paste glass rim" id="paste">
         <span class="badge"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="url(#spark)" stroke-linecap="round"><rect x="6" y="4" width="12" height="16" rx="3" stroke-width="2.2"/><path d="M9.5 4.5h5" stroke-width="3"/><path d="M9.5 11h5M9.5 15h3.5" stroke-width="2"/></svg></span>
-        Paste link
+        Paste
       </button>
       <div class="toggle" id="modeToggle" role="radiogroup" aria-label="Download mode">
         <span class="knob"></span><button data-v="choose" role="radio">Choose</button><button data-v="auto" role="radio">Auto</button>
@@ -351,7 +354,7 @@
     <details class="item">
       <summary><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20 15-4.5-4.5L8 18"/></svg><span class="t">Saving to Photos</span>
         <svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg></summary>
-      <p>Downloads go to the Files app, in Downloads. Open the file, tap Share, then tap Save Video or Save Image.</p>
+      <p>When a download is ready, tap Save to Photos, then pick Save Image or Save Video in the menu. Save to Files puts it in the Files app instead.</p>
     </details>
     <details class="item">
       <summary><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="3" width="11" height="18" rx="3"/><path d="M10.5 18h3"/></svg><span class="t">Add to Home Screen</span>
@@ -388,11 +391,11 @@
       </label>
       <label class="item" style="cursor:pointer">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-        <span class="tx"><div class="t">Save when ready</div><div class="s">Open the file when it's done</div></span>
+        <span class="tx"><div class="t">Save when ready</div><div class="s">Get the file ready to save as soon as it's done</div></span>
         <span class="switch"><input type="checkbox" id="sSave"><i></i></span>
       </label>
     </div>
-    <div class="note">On iPhone, Safari still asks you to tap Download once for each file.</div>
+    <div class="note">On iPhone, the file is ready to save with one tap on Save to Photos. Safari doesn't let a website save without that tap.</div>
 
     <div class="label">Download as</div>
     <div class="toggle wide" id="sKind"><span class="knob"></span><button data-v="video">Video</button><button data-v="audio">MP3</button></div>
@@ -539,11 +542,26 @@ function autoPick(d) {
     return sizes.length ? byId("ytdlp:h" + sizes[sizes.length - 1]) : byId("ytdlp:best"); // smallest there is
   }
   if (byId("gdl:all")) return settings.gallery === "all" ? byId("gdl:all") : byId("gdl:1") || opts[1];
+  if (byId("multi:all")) return settings.gallery === "all" ? byId("multi:all") : opts.find((o) => o.id !== "multi:all");
   return opts[0];
 }
 
 /* ---------- link field ---------- */
-urlIn.addEventListener("input", () => field.classList.toggle("has", !!urlIn.value));
+let lastLookup = { url: "", at: 0 };
+const looksLikeLink = (t) => /^(https?:\/\/)?[^\s/]+\.[^\s]{2,}/i.test(t.trim());
+let pasteTimer = null;
+urlIn.addEventListener("input", (e) => {
+  field.classList.toggle("has", !!urlIn.value);
+  // A link pasted from the keyboard menu starts right away, no button to tap.
+  if (e.inputType === "insertFromPaste" || e.inputType === "insertReplacementText") {
+    clearTimeout(pasteTimer);
+    pasteTimer = setTimeout(() => { const t = urlIn.value.trim(); if (looksLikeLink(t)) { urlIn.blur(); lookup(t); } }, 250);
+  }
+});
+urlIn.addEventListener("paste", () => {
+  clearTimeout(pasteTimer);
+  pasteTimer = setTimeout(() => { const t = urlIn.value.trim(); if (looksLikeLink(t)) { urlIn.blur(); lookup(t); } }, 250);
+});
 $("#clear").onclick = () => { urlIn.value = ""; field.classList.remove("has"); urlIn.focus(); };
 $("#paste").onclick = async () => {
   try {
@@ -557,6 +575,9 @@ field.onsubmit = (e) => { e.preventDefault(); urlIn.blur(); lookup(urlIn.value.t
 async function lookup(url, auto = true) {
   if (!url) return;
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+  // The same link arriving twice in a row (paste event + input event) starts once.
+  if (lastLookup.url === url && Date.now() - lastLookup.at < 4000) return;
+  lastLookup = { url, at: Date.now() };
   urlIn.value = url; field.classList.add("has");
   showErr(""); out.innerHTML = "";
   go.disabled = true; go.innerHTML = '<span class="spin"></span>';
@@ -639,7 +660,7 @@ async function start(d, opt, auto = false) {
   openSheet(opt.label);
   try {
     const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url: d.url, option: opt.id, media_url: opt.media_url || null }) });
+      body: JSON.stringify({ url: d.url, option: opt.id, media_url: opt.media_url || null, media_urls: opt.media_urls || null }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || "Couldn't start the download.");
     poll(j.id, auto);
@@ -662,14 +683,11 @@ async function poll(id, auto = false) {
   if (j.status === "error") return failSheet(j.error);
   if (j.status === "done") {
     setRing(100, "done");
-    $("#sheetTitle").textContent = "Ready to save";
-    $("#sheetSub").textContent = [j.file_name, fmtSize(j.size)].filter(Boolean).join(" · ");
-    $("#sheetAction").innerHTML = `<a class="save" href="/api/jobs/${id}/file" download>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Save file</a>
-      <div class="hint">On iPhone it goes to the Files app, in Downloads.</div>`;
+    const many = (j.files || []).length > 1;
+    $("#sheetTitle").textContent = many ? `${j.files.length} files ready` : "Ready to save";
+    $("#sheetSub").textContent = many ? fmtSize(j.files.reduce((a, f) => a + f.size, 0)) : [j.file_name, fmtSize(j.size)].filter(Boolean).join(" · ");
     out.querySelectorAll(".item").forEach((b) => b.disabled = false);
-    // Hand the file to the browser. iPhone Safari still shows its own Download prompt.
-    if (auto && settings.save) setTimeout(() => { location.href = `/api/jobs/${id}/file`; }, 400);
+    showSave(id, j, auto);
     return;
   }
   if (j.status === "processing") {
@@ -681,6 +699,54 @@ async function poll(id, auto = false) {
     setRing(0, "indet"); $("#sheetSub").textContent = "Downloading…";
   }
   pollTimer = setTimeout(() => poll(id, auto), 1000);
+}
+
+/* ---------- saving ---------- */
+const SHARE_LIMIT = 250 * 1024 * 1024; // keep phones from loading huge files into memory
+function canShareFiles() {
+  try { return !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] })); }
+  catch { return false; }
+}
+const DL_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+const PHOTO_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3.5"/><circle cx="9" cy="10" r="1.6"/><path d="m20 15-4.5-4.5L8 18"/></svg>';
+
+async function showSave(id, j, auto) {
+  const files = j.files && j.files.length ? j.files : [{ name: j.file_name, size: j.size }];
+  const many = files.length > 1;
+  const total = files.reduce((a, f) => a + (f.size || 0), 0);
+  const fileLink = `/api/jobs/${id}/file`;
+  const zipNote = many ? "The ZIP keeps every file in one. It opens in the Files app; tap it there to unpack." : "On iPhone it goes to the Files app, in Downloads.";
+  const box = $("#sheetAction");
+
+  if (!canShareFiles() || total > SHARE_LIMIT) {
+    box.innerHTML = `<a class="save" href="${fileLink}" download>${DL_ICON}${many ? "Save as ZIP" : "Save file"}</a><div class="hint">${zipNote}</div>`;
+    if (auto && settings.save) setTimeout(() => { location.href = fileLink; }, 400);
+    return;
+  }
+  // iPhone: load the files first, so one tap opens the share sheet with Save to Photos.
+  box.innerHTML = `<button class="save" id="toPhotos" disabled>${PHOTO_ICON}Getting ${many ? "files" : "file"} ready…</button>
+    <a class="save alt" href="${fileLink}" download>${DL_ICON}${many ? "Save as ZIP to Files" : "Save to Files"}</a>`;
+  let shared = [];
+  try {
+    shared = await Promise.all(files.map(async (f, i) => {
+      const r = await fetch(many ? `/api/jobs/${id}/files/${i}` : fileLink);
+      if (!r.ok) throw new Error("fetch");
+      const b = await r.blob();
+      return new File([b], f.name, { type: b.type || "application/octet-stream" });
+    }));
+  } catch { shared = []; }
+  const btn = $("#toPhotos"); if (!btn) return;
+  if (!shared.length || !navigator.canShare({ files: shared })) {
+    btn.remove(); $("#sheetAction").insertAdjacentHTML("beforeend", `<div class="hint">${zipNote}</div>`); return;
+  }
+  const media = shared.every((f) => /^(image|video)\//.test(f.type));
+  btn.disabled = false;
+  btn.innerHTML = `${PHOTO_ICON}${media ? (many ? `Save ${shared.length} to Photos` : "Save to Photos") : "Save or share"}`;
+  $("#sheetAction").insertAdjacentHTML("beforeend", `<div class="hint">${media ? "Tap it, then pick Save " + (many ? "Images" : "Image or Save Video") + " in the menu." : zipNote}</div>`);
+  btn.onclick = async () => {
+    try { await navigator.share({ files: shared }); }
+    catch (e) { if (e && e.name !== "AbortError") location.href = fileLink; }
+  };
 }
 
 // Take everything after "?url=" as the link. A Shortcut sends the link as it is,

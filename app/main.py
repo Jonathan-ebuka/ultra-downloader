@@ -28,6 +28,7 @@ class JobRequest(BaseModel):
     url: str
     option: str
     media_url: str | None = None
+    media_urls: list[str] | None = None
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -58,7 +59,7 @@ async def info(req: InfoRequest):
 @app.post("/api/jobs")
 def start_job(req: JobRequest):
     try:
-        job = jobs.create_job(req.url, req.option, req.media_url)
+        job = jobs.create_job(req.url, req.option, req.media_url, req.media_urls)
     except BlockedURL as exc:
         raise HTTPException(400, str(exc))
     return job.public()
@@ -84,6 +85,16 @@ def job_file(job_id: str):
         "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}"
     }
     return FileResponse(job.file_path, headers=headers)
+
+
+@app.get("/api/jobs/{job_id}/files/{index}")
+def job_part(job_id: str, index: int):
+    """One file of a multi-item download, so the phone can share them all to Photos."""
+    job = jobs.get_job(job_id)
+    if not job or job.status != "done" or not (0 <= index < len(job.files)):
+        raise HTTPException(404, "That file isn't ready.")
+    path = job.files[index]
+    return FileResponse(path, headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(path.name)}"})
 
 
 @app.get("/api/thumb")

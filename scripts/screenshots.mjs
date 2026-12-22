@@ -35,13 +35,22 @@ const gallery = {
     ...[1, 2, 3, 4].map((i) => ({ id: "gdl:" + i, label: `Item ${i} (jpg)`, kind: "image", preview: `https://example.com/${i}.jpg` }))],
   entries: [],
 };
+const tweet = {
+  url: "https://x.com/someone/status/1", engine: "fxtwitter", kind: "single", source: "x.com",
+  title: "Four photos from the weekend market", uploader: "@someone", thumbnail: "https://example.com/1.jpg",
+  options: [{ id: "multi:all", label: "All 4 photos", kind: "image", media_urls: ["https://example.com/1.jpg"] },
+    ...[1, 2, 3, 4].map((i) => ({ id: "page:" + (i - 1), label: `Photo ${i}`, kind: "image", media_url: `https://example.com/${i}.jpg`, preview: `https://example.com/${i}.jpg` }))],
+  entries: [],
+};
 let current = info;
 let jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
 
-async function shoot(scheme, name, steps, saved = null) {
+async function shoot(scheme, name, steps, saved = null, share = false) {
   const ctx = await webkit.launch().then((b) => b.newContext({ ...devices["iPhone 15 Pro"], deviceScaleFactor: 2, colorScheme: scheme }));
   if (saved) await ctx.addInitScript((v) => localStorage.setItem("ud.settings", v), JSON.stringify(saved));
+  if (share) await ctx.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
   const page = await ctx.newPage();
+  await page.route("**/api/jobs/demo/files/**", (r) => r.fulfill({ body: art, contentType: "image/svg+xml" }));
   await page.route("**/api/info", (r) => r.fulfill({ json: current }));
   await page.route("**/api/thumb**", (r) => r.fulfill({ body: art, contentType: "image/svg+xml" }));
   await page.route("**/api/jobs", (r) => r.fulfill({ json: { id: "demo", status: "queued", progress: 0 } }));
@@ -56,8 +65,22 @@ async function shoot(scheme, name, steps, saved = null) {
 
 const find = async (p) => { await p.fill("#url", info.url); await p.click("#go"); await p.waitForSelector(".media"); };
 
-await shoot("light", "12-gallery-light", async (p) => { current = gallery; await find(p); await p.waitForTimeout(800); current = info; });
-await shoot("dark", "13-gallery-dark", async (p) => { current = gallery; await find(p); await p.waitForTimeout(800); current = info; });
+const toFolder = async (p) => { await find(p); await p.locator(".folder").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 140)); await p.waitForTimeout(900); };
+await shoot("light", "12-gallery-light", async (p) => { current = gallery; await toFolder(p); current = info; });
+await shoot("dark", "13-gallery-dark", async (p) => { current = gallery; await toFolder(p); current = info; });
+await shoot("light", "14-x-photos-light", async (p) => { current = tweet; await toFolder(p); current = info; });
+await shoot("light", "15-save-to-photos-light", async (p) => {
+  current = tweet;
+  jobState = { id: "demo", status: "done", progress: 100, file_name: "download.zip", size: 900000,
+    files: [1, 2, 3, 4].map((i) => ({ name: `0${i}-photo.jpg`, size: 220000 })) };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(2200); current = info;
+}, null, true);
+await shoot("dark", "16-save-to-photos-dark", async (p) => {
+  current = tweet;
+  jobState = { id: "demo", status: "done", progress: 100, file_name: "download.zip", size: 900000,
+    files: [1, 2, 3, 4].map((i) => ({ name: `0${i}-photo.jpg`, size: 220000 })) };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(2200); current = info;
+}, null, true);
 await shoot("light", "1-home-light", async () => {});
 await shoot("light", "2-result-light", find);
 await shoot("dark", "3-result-dark", find);

@@ -3,105 +3,315 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0b10" />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Ultra DL" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/static/icon.png" />
   <title>Ultra Downloader</title>
   <style>
+    /* ------------------------------------------------------------------
+       iOS-style tokens. Fonts come from the system stack, so iPhone and
+       Mac show San Francisco without shipping any font files.
+    ------------------------------------------------------------------ */
     :root {
-      --bg: #0b0b10; --card: #16161f; --line: #262633; --text: #f2f2f7;
-      --muted: #9a9aad; --accent: #7c5cff; --accent2: #22d3ee; --bad: #ff6b6b; --good: #3ddc97;
-      --radius: 18px;
+      color-scheme: light dark;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Segoe UI", Roboto, sans-serif;
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+      --font-round: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif;
+
+      --bg: #f2f2f7;
+      --label: #000;
+      --label2: rgba(60, 60, 67, .62);
+      --label3: rgba(60, 60, 67, .32);
+      --sep: rgba(60, 60, 67, .18);
+      --fill: rgba(120, 120, 128, .14);
+      --blue: #007aff; --green: #34c759; --orange: #ff9500; --pink: #ff2d55;
+      --purple: #af52de; --teal: #30b0c7; --red: #ff3b30; --indigo: #5856d6;
+
+      /* Liquid Glass material */
+      --glass: rgba(255, 255, 255, .52);
+      --glass-strong: rgba(255, 255, 255, .72);
+      --glass-edge: rgba(255, 255, 255, .85);
+      --glass-shade: rgba(0, 0, 0, .08);
+      --glass-blur: blur(28px) saturate(185%);
+      --shadow: 0 10px 34px rgba(0, 0, 0, .10), 0 2px 6px rgba(0, 0, 0, .05);
+      --r-card: 26px; --r-row: 14px;
     }
-    @media (prefers-color-scheme: light) {
-      :root { --bg: #f5f5fa; --card: #ffffff; --line: #e4e4ee; --text: #121218; --muted: #6b6b80; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000;
+        --label: #fff;
+        --label2: rgba(235, 235, 245, .62);
+        --label3: rgba(235, 235, 245, .30);
+        --sep: rgba(84, 84, 88, .55);
+        --fill: rgba(120, 120, 128, .26);
+        --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --pink: #ff375f;
+        --purple: #bf5af2; --teal: #40c8e0; --red: #ff453a; --indigo: #5e5ce6;
+        --glass: rgba(40, 40, 46, .48);
+        --glass-strong: rgba(44, 44, 50, .70);
+        --glass-edge: rgba(255, 255, 255, .22);
+        --glass-shade: rgba(0, 0, 0, .35);
+        --shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 2px 8px rgba(0, 0, 0, .3);
+      }
     }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; background: var(--bg); color: var(--text);
-      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui, sans-serif; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--label);
+      font: 17px/1.29 var(--font); letter-spacing: -0.41px; -webkit-font-smoothing: antialiased; }
+    button, input { font: inherit; letter-spacing: inherit; color: inherit; }
+    button { border: 0; background: none; padding: 0; cursor: pointer; }
+    svg { display: block; }
+
+    /* Ambient wallpaper behind the glass. When a link loads, its thumbnail
+       becomes the wallpaper, like Now Playing in a music app. */
+    .wall { position: fixed; inset: -20%; z-index: -2; overflow: hidden; pointer-events: none; }
+    .blob { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(70px); opacity: .55;
+      animation: drift 22s ease-in-out infinite alternate; }
+    .b1 { background: var(--blue); top: -5%; left: -10%; }
+    .b2 { background: var(--pink); top: 30%; right: -20%; animation-delay: -6s; opacity: .42; }
+    .b3 { background: var(--teal); bottom: -15%; left: 10%; animation-delay: -12s; opacity: .45; }
+    @media (prefers-color-scheme: dark) { .blob { opacity: .38; } .b2 { opacity: .3; } }
+    @keyframes drift { to { transform: translate(6vmax, 4vmax) scale(1.12); } }
+    .art { position: fixed; inset: -10%; z-index: -1; background-size: cover; background-position: center;
+      filter: blur(60px) saturate(1.6); opacity: 0; transform: scale(1.1); transition: opacity .6s; pointer-events: none; }
+    .art.on { opacity: .6; }
+    @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+
+    /* The glass itself: blur + tint + a bright rim and a soft inner shine. */
+    .glass {
+      position: relative;
+      background: var(--glass);
+      -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+      box-shadow: var(--shadow), inset 0 1px 0 var(--glass-edge), inset 0 -1px 0 var(--glass-shade),
+                  inset 0 0 0 .5px var(--glass-edge);
+    }
+    .glass::before { /* specular highlight across the top edge */
+      content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+      background: linear-gradient(180deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,0) 38%),
+                  radial-gradient(120% 60% at 15% 0%, rgba(255,255,255,.28), transparent 60%);
+      mix-blend-mode: soft-light;
+    }
+
     main { max-width: 560px; margin: 0 auto;
-      padding: calc(env(safe-area-inset-top) + 28px) 18px calc(env(safe-area-inset-bottom) + 40px); }
-    h1 { font-size: 30px; letter-spacing: -0.02em; margin: 0 0 4px; }
-    h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2));
-      -webkit-background-clip: text; background-clip: text; color: transparent; }
-    .sub { color: var(--muted); margin: 0 0 22px; font-size: 15px; }
-    form { display: flex; flex-direction: column; gap: 10px; }
-    .field { display: flex; gap: 8px; background: var(--card); border: 1px solid var(--line);
-      border-radius: var(--radius); padding: 6px; }
-    input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text);
-      font-size: 16px; padding: 12px 10px; outline: none; }
-    button { font: inherit; border: 0; cursor: pointer; border-radius: 14px; }
-    .ghost { background: transparent; color: var(--muted); padding: 0 12px; font-weight: 600; }
-    .primary { background: linear-gradient(90deg, var(--accent), #9b6bff); color: #fff;
-      padding: 15px; font-weight: 700; font-size: 17px; }
-    .primary:disabled { opacity: .55; }
-    .card { margin-top: 20px; background: var(--card); border: 1px solid var(--line);
-      border-radius: var(--radius); overflow: hidden; }
-    .thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; background: #00000022; display: block; }
-    .meta { padding: 14px 16px 6px; }
-    .meta h2 { font-size: 17px; margin: 0 0 6px; line-height: 1.3; word-break: break-word; }
-    .chips { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 13px; }
-    .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; }
-    .opts { display: flex; flex-direction: column; padding: 8px; gap: 6px; }
-    .opt { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%;
-      background: transparent; color: var(--text); padding: 12px; border: 1px solid var(--line); }
-    .opt:active { background: #ffffff10; }
-    .opt .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-      background: #7c5cff22; flex: none; font-size: 17px; }
-    .opt .lbl { flex: 1; font-weight: 600; }
-    .opt .note { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
-    .opt img { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex: none; }
-    .bar { height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 10px 0 6px; }
-    .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2));
-      transition: width .3s; }
-    .job { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
-    .job small { color: var(--muted); }
-    .save { display: block; text-align: center; text-decoration: none; margin-top: 10px; }
-    .err { color: var(--bad); margin-top: 16px; font-size: 15px; }
-    .hint { color: var(--muted); font-size: 13px; margin-top: 10px; }
-    .spin { width: 18px; height: 18px; border: 2px solid #fff6; border-top-color: #fff; border-radius: 50%;
-      display: inline-block; animation: r .8s linear infinite; vertical-align: -3px; margin-right: 8px; }
-    @keyframes r { to { transform: rotate(360deg); } }
-    footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
-    footer details { margin-top: 6px; }
+      padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 120px); }
+
+    /* Large title navigation bar */
+    .nav { display: flex; align-items: flex-end; justify-content: space-between; padding: 30px 4px 6px; }
+    .nav h1 { margin: 0; font: 700 34px/1.2 var(--font-display); letter-spacing: .37px; }
+    .nav p { margin: 2px 0 0; color: var(--label2); font-size: 15px; letter-spacing: -.24px; }
+    .appicon { width: 44px; height: 44px; border-radius: 12px; flex: none; margin-bottom: 4px;
+      background: linear-gradient(160deg, var(--blue), var(--indigo)); display: grid; place-items: center;
+      box-shadow: 0 4px 14px rgba(0, 122, 255, .35), inset 0 1px 0 rgba(255,255,255,.45); color: #fff; }
+
+    /* Search field + buttons */
+    .field { margin-top: 14px; display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 6px 0 14px;
+      border-radius: 26px; }
+    .field svg { color: var(--label2); flex: none; }
+    .field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent;
+      font-size: 17px; }
+    .field input::placeholder { color: var(--label3); }
+    .clear { width: 22px; height: 22px; border-radius: 50%; background: var(--label3); color: var(--bg);
+      display: none; place-items: center; flex: none; }
+    .field.has .clear { display: grid; }
+    .pill { height: 40px; padding: 0 16px; border-radius: 20px; font-weight: 600; font-size: 15px;
+      display: inline-flex; align-items: center; gap: 6px; transition: transform .15s, opacity .15s; }
+    .pill:active, .row:active, .cta:active { transform: scale(.96); }
+    .pill.tint { color: var(--blue); background: var(--fill); }
+
+    .cta { margin-top: 12px; width: 100%; height: 54px; border-radius: 27px; color: #fff; font-weight: 600;
+      font-size: 17px; display: flex; align-items: center; justify-content: center; gap: 8px;
+      background: linear-gradient(180deg, color-mix(in srgb, var(--blue) 80%, #fff 20%), var(--blue));
+      box-shadow: 0 8px 22px color-mix(in srgb, var(--blue) 40%, transparent), inset 0 1px 0 rgba(255,255,255,.5),
+                  inset 0 -1px 0 rgba(0,0,0,.12);
+      transition: transform .15s, opacity .2s; }
+    .cta:disabled { opacity: .6; }
+
+    .chips { display: flex; gap: 8px; overflow-x: auto; margin: 14px -16px 0; padding: 2px 16px 4px;
+      scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 14px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 6px; color: var(--label2); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Section headers + inset grouped lists */
+    .hdr { margin: 26px 16px 7px; font-size: 13px; color: var(--label2); text-transform: uppercase; letter-spacing: -.08px; }
+    .group { border-radius: var(--r-card); overflow: hidden; }
+    .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px;
+      text-align: left; position: relative; transition: transform .15s, background .15s; }
+    .row + .row::after, .sepd + .sepd::after { content: ""; position: absolute; top: 0; right: 0; left: 60px;
+      border-top: .5px solid var(--sep); }
+    .row:active { background: var(--fill); transform: none; }
+    .row .ic { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: #fff;
+      flex: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+    .row .tx { flex: 1; min-width: 0; }
+    .row .t { font-size: 17px; }
+    .row .s { font-size: 13px; color: var(--label2); margin-top: 1px; letter-spacing: -.08px; }
+    .row .acc { color: var(--label3); flex: none; }
+    .row .get { color: var(--blue); flex: none; font-weight: 600; font-size: 15px; height: 30px; padding: 0 14px;
+      border-radius: 15px; background: var(--fill); display: inline-flex; align-items: center; }
+    .row img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex: none; background: var(--fill); }
+    .row:disabled { opacity: .45; }
+
+    /* Media card */
+    .media { margin-top: 20px; border-radius: var(--r-card); overflow: hidden; animation: rise .45s cubic-bezier(.2,.9,.25,1.15); }
+    .media .pic { margin: 8px; border-radius: 20px; overflow: hidden; aspect-ratio: 16/9; background: var(--fill); }
+    .media .pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .media .body { padding: 6px 16px 16px; }
+    .media h2 { margin: 0; font: 600 20px/1.25 var(--font-display); letter-spacing: .38px; word-break: break-word;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .meta { margin-top: 6px; color: var(--label2); font-size: 15px; letter-spacing: -.24px; }
+    @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(.98); } }
+
+    /* Banner for errors */
+    .banner { margin-top: 16px; padding: 14px 16px; border-radius: 20px; display: flex; gap: 12px; align-items: flex-start;
+      font-size: 15px; letter-spacing: -.24px; animation: rise .35s ease; }
+    .banner svg { color: var(--red); flex: none; margin-top: 1px; }
+
+    /* Bottom sheet for a running download */
+    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
+    .scrim.on { opacity: 1; pointer-events: auto; }
+    .sheet { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 6;
+      max-width: 544px; margin: 0 auto; border-radius: 34px; padding: 8px 20px 20px;
+      background: var(--glass-strong); transform: translateY(120%); transition: transform .45s cubic-bezier(.2,.9,.25,1.05); }
+    .sheet.on { transform: none; }
+    .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--label3); margin: 0 auto 14px; }
+    .sheet h3 { margin: 0; font: 600 17px/1.3 var(--font); display: flex; align-items: center; gap: 10px; }
+    .sheet .sub { color: var(--label2); font-size: 15px; margin-top: 3px; letter-spacing: -.24px; min-height: 20px; }
+    .ring { width: 64px; height: 64px; margin: 18px auto 6px; position: relative; }
+    .ring svg { transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke-width: 6; }
+    .ring .bgc { stroke: var(--fill); }
+    .ring .fg { stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset .4s; }
+    .ring .pct { position: absolute; inset: 0; display: grid; place-items: center; font: 600 15px var(--font-round);
+      font-variant-numeric: tabular-nums; }
+    .ring.indet svg { animation: spin 1s linear infinite; }
+    .ring.done .fg { stroke: var(--green); }
+    @keyframes spin { to { transform: rotate(270deg); } }
+    .sheet .cta { text-decoration: none; }
+    .sheet .hint { text-align: center; color: var(--label2); font-size: 13px; margin-top: 10px; letter-spacing: -.08px; }
+    .closex { position: absolute; top: 14px; right: 14px; width: 30px; height: 30px; border-radius: 50%;
+      background: var(--fill); display: grid; place-items: center; color: var(--label2); }
+
+    .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.45);
+      border-top-color: #fff; animation: spin2 .8s linear infinite; }
+    @keyframes spin2 { to { transform: rotate(360deg); } }
+
+    details.row { display: block; padding: 0; }
+    details.row summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 52px; cursor: pointer; }
+    details.row summary::-webkit-details-marker { display: none; }
+    details.row[open] .acc { transform: rotate(90deg); }
+    details.row .acc { transition: transform .2s; }
+    details.row p { margin: 0; padding: 0 16px 14px 60px; color: var(--label2); font-size: 15px; letter-spacing: -.24px; }
+    .foot { text-align: center; color: var(--label3); font-size: 12px; margin-top: 24px; }
   </style>
 </head>
 <body>
-<main>
-  <h1>Ultra <span>Downloader</span></h1>
-  <p class="sub">Paste a link from almost anywhere: YouTube, TikTok, Instagram, Pinterest, X, Facebook, Reddit, Vimeo, SoundCloud, or a direct file.</p>
+<div class="wall" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="art" id="art" aria-hidden="true"></div>
 
-  <form id="f">
-    <div class="field">
-      <input id="url" type="url" inputmode="url" autocomplete="off" autocapitalize="off"
-             spellcheck="false" placeholder="https://…" required />
-      <button type="button" class="ghost" id="paste">Paste</button>
+<main>
+  <header class="nav">
+    <div>
+      <h1>Downloader</h1>
+      <p>Save from almost any link</p>
     </div>
-    <button class="primary" id="go">Find media</button>
+    <div class="appicon" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+    </div>
+  </header>
+
+  <form id="f" autocomplete="off">
+    <div class="field glass" id="fieldBox">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>
+      <input id="url" type="url" inputmode="url" autocapitalize="off" spellcheck="false"
+             placeholder="Paste a link" required aria-label="Link" />
+      <button type="button" class="clear" id="clear" aria-label="Clear">
+        <svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"/></svg>
+      </button>
+      <button type="button" class="pill tint" id="paste">Paste</button>
+    </div>
+    <button class="cta" id="go">Find Media</button>
   </form>
 
-  <div id="err" class="err" hidden></div>
+  <div class="chips" aria-label="Works with">
+    <span class="chip glass"><i class="dot" style="background:var(--red)"></i>YouTube</span>
+    <span class="chip glass"><i class="dot" style="background:var(--pink)"></i>Instagram</span>
+    <span class="chip glass"><i class="dot" style="background:var(--red)"></i>Pinterest</span>
+    <span class="chip glass"><i class="dot" style="background:var(--label)"></i>TikTok</span>
+    <span class="chip glass"><i class="dot" style="background:var(--label)"></i>X</span>
+    <span class="chip glass"><i class="dot" style="background:var(--orange)"></i>SoundCloud</span>
+    <span class="chip glass"><i class="dot" style="background:var(--blue)"></i>+1,800 more</span>
+  </div>
+
+  <div id="err"></div>
   <div id="out"></div>
 
-  <footer>
-    <details>
-      <summary>What won't work</summary>
-      <p>Private or signed-in-only posts, paid or members-only content, DRM-protected streams
-        (Netflix, Spotify, Apple Music, Disney+ and similar), and live streams still in progress.</p>
+  <div class="hdr">Good to know</div>
+  <div class="group glass">
+    <details class="row sepd">
+      <summary>
+        <span class="ic" style="background:var(--orange)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span>
+        <span class="tx t">What won't work</span>
+        <svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
+      </summary>
+      <p>Private or signed-in-only posts, paid or members-only content, DRM-protected streams (Netflix, Spotify, Apple Music, Disney+ and similar), and live streams still in progress.</p>
     </details>
-    <details>
-      <summary>Saving to Photos on iPhone</summary>
-      <p>Downloads land in Files → Downloads. Open the file, tap Share, then Save Video or Save Image.</p>
+    <details class="row sepd">
+      <summary>
+        <span class="ic" style="background:var(--green)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m20 15-4-4-8 8"/></svg></span>
+        <span class="tx t">Saving to Photos</span>
+        <svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
+      </summary>
+      <p>Downloads land in Files, under Downloads. Open the file, tap Share, then Save Video or Save Image.</p>
     </details>
-  </footer>
+    <details class="row sepd">
+      <summary>
+        <span class="ic" style="background:var(--indigo)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10 18h4"/></svg></span>
+        <span class="tx t">Add to Home Screen</span>
+        <svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
+      </summary>
+      <p>In Safari, tap Share, then Add to Home Screen. It opens full screen like an app.</p>
+    </details>
+  </div>
+  <div class="foot">Ultra Downloader</div>
 </main>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet glass" id="sheet" aria-live="polite">
+  <div class="grab"></div>
+  <button class="closex" id="closeSheet" aria-label="Close">
+    <svg width="11" height="11" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l6 6M8 2 2 8"/></svg>
+  </button>
+  <h3 id="sheetTitle">Downloading</h3>
+  <div class="sub" id="sheetSub"></div>
+  <div class="ring indet" id="ring">
+    <svg width="64" height="64" viewBox="0 0 64 64"><circle class="bgc" cx="32" cy="32" r="28"/><circle class="fg" id="ringFg" cx="32" cy="32" r="28" stroke-dasharray="175.9" stroke-dashoffset="132"/></svg>
+    <div class="pct" id="ringPct"></div>
+  </div>
+  <div id="sheetAction"></div>
+</section>
 
 <script>
 const $ = (s) => document.querySelector(s);
-const out = $("#out"), err = $("#err"), go = $("#go"), urlIn = $("#url");
-const icons = { video: "🎬", audio: "🎵", image: "🖼️", file: "📦" };
+const out = $("#out"), errBox = $("#err"), go = $("#go"), urlIn = $("#url"), fieldBox = $("#fieldBox");
+const sheet = $("#sheet"), scrim = $("#scrim"), ring = $("#ring"), ringFg = $("#ringFg");
+const CIRC = 175.9;
+let pollTimer = null;
+
+const TINT = { video: "var(--blue)", audio: "var(--pink)", image: "var(--purple)", file: "var(--teal)" };
+const GLYPH = {
+  video: '<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',
+  audio: '<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m21 15-5-5-9 9"/>',
+  file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/>',
+};
+function icon(kind) {
+  return `<span class="ic" style="background:${TINT[kind] || TINT.file}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${GLYPH[kind] || GLYPH.file}</svg></span>`;
+}
+const CHEV = '<svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>';
 
 function esc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -116,100 +326,142 @@ function fmtSize(b) {
   if (!b) return ""; const u = ["B", "KB", "MB", "GB"]; let i = 0;
   while (b >= 1024 && i < 3) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + " " + u[i];
 }
-function showErr(m) { err.textContent = m; err.hidden = !m; }
+function showErr(m) {
+  errBox.innerHTML = m ? `<div class="banner glass" role="alert">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>
+    <span>${esc(m)}</span></div>` : "";
+}
+function setArt(u) {
+  const art = $("#art");
+  if (u) { art.style.backgroundImage = `url("${thumbSrc(u)}")`; art.classList.add("on"); }
+  else art.classList.remove("on");
+}
 
+urlIn.addEventListener("input", () => fieldBox.classList.toggle("has", !!urlIn.value));
+$("#clear").onclick = () => { urlIn.value = ""; fieldBox.classList.remove("has"); urlIn.focus(); };
 $("#paste").onclick = async () => {
-  try { urlIn.value = (await navigator.clipboard.readText()).trim(); urlIn.focus(); }
-  catch { urlIn.focus(); }
+  try {
+    const t = (await navigator.clipboard.readText()).trim();
+    if (t) { urlIn.value = t; fieldBox.classList.add("has"); lookup(t); return; }
+  } catch {}
+  urlIn.focus();
 };
-
-$("#f").onsubmit = (e) => { e.preventDefault(); lookup(urlIn.value.trim()); };
+$("#f").onsubmit = (e) => { e.preventDefault(); urlIn.blur(); lookup(urlIn.value.trim()); };
 
 async function lookup(url) {
   if (!url) return;
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-  urlIn.value = url;
-  showErr(""); out.innerHTML = "";
-  go.disabled = true; go.innerHTML = '<span class="spin"></span>Looking…';
+  urlIn.value = url; fieldBox.classList.add("has");
+  showErr(""); out.innerHTML = ""; setArt(null);
+  go.disabled = true; go.innerHTML = '<span class="spinner"></span>Looking';
   try {
     const r = await fetch("/api/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
     const data = await r.json();
     if (!r.ok) throw new Error(data.detail || "Something went wrong.");
     render(data);
   } catch (e) { showErr(e.message); }
-  finally { go.disabled = false; go.textContent = "Find media"; }
+  finally { go.disabled = false; go.textContent = "Find Media"; }
 }
 
 function render(d) {
-  const chips = [d.source, d.uploader, fmtTime(d.duration), fmtSize(d.size)].filter(Boolean)
-    .map((c) => `<span class="chip">${esc(c)}</span>`).join("");
-  let body = "";
+  const meta = [d.uploader, d.source, fmtTime(d.duration), fmtSize(d.size)].filter(Boolean).map(esc).join(" · ");
+  let rows = "", header = "";
   if (d.kind === "list") {
-    body = d.entries.map((e, i) => `
-      <button class="opt" data-entry="${i}">
-        ${e.thumbnail ? `<img src="${thumbSrc(e.thumbnail)}" alt="" loading="lazy">` : `<span class="ic">🎬</span>`}
-        <span class="lbl">${esc(e.title)}<span class="note">${esc(fmtTime(e.duration))}</span></span>
+    header = `${d.entries.length} items`;
+    rows = d.entries.map((e, i) => `
+      <button class="row" data-entry="${i}">
+        ${e.thumbnail ? `<img src="${thumbSrc(e.thumbnail)}" alt="" loading="lazy">` : icon("video")}
+        <span class="tx"><div class="t">${esc(e.title)}</div>${e.duration ? `<div class="s">${esc(fmtTime(e.duration))}</div>` : ""}</span>
+        ${CHEV}
       </button>`).join("");
   } else {
-    body = d.options.map((o, i) => `
-      <button class="opt" data-opt="${i}">
-        ${o.preview ? `<img src="${thumbSrc(o.preview)}" alt="" loading="lazy">` : `<span class="ic">${icons[o.kind] || "📦"}</span>`}
-        <span class="lbl">${esc(o.label)}${o.note ? `<span class="note">${esc(o.note)}</span>` : ""}</span>
+    header = "Download as";
+    rows = d.options.map((o, i) => `
+      <button class="row" data-opt="${i}">
+        ${o.preview ? `<img src="${thumbSrc(o.preview)}" alt="" loading="lazy">` : icon(o.kind)}
+        <span class="tx"><div class="t">${esc(o.label)}</div>${o.note ? `<div class="s">${esc(o.note)}</div>` : ""}</span>
+        <span class="get">Get</span>
       </button>`).join("");
   }
+  setArt(d.thumbnail);
   out.innerHTML = `
-    <div class="card">
-      ${d.thumbnail ? `<img class="thumb" src="${thumbSrc(d.thumbnail)}" alt="" onerror="this.remove()">` : ""}
-      <div class="meta"><h2>${esc(d.title)}</h2><div class="chips">${chips}</div></div>
-      ${d.kind === "list" ? `<p class="hint" style="padding:0 16px">${d.entries.length} items. Tap one to download it.</p>` : ""}
-      <div class="opts">${body}</div>
-      <div id="job"></div>
-    </div>`;
+    <article class="media glass">
+      ${d.thumbnail ? `<div class="pic"><img src="${thumbSrc(d.thumbnail)}" alt="" onerror="this.parentNode.remove()"></div>` : ""}
+      <div class="body"><h2>${esc(d.title)}</h2>${meta ? `<div class="meta">${meta}</div>` : ""}</div>
+    </article>
+    <div class="hdr">${esc(header)}</div>
+    <div class="group glass">${rows}</div>`;
   out.querySelectorAll("[data-entry]").forEach((b) => b.onclick = () => lookup(d.entries[+b.dataset.entry].url));
   out.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => start(d, d.options[+b.dataset.opt]));
 }
 
+function setRing(pct, state) {
+  ring.classList.toggle("indet", state === "indet");
+  ring.classList.toggle("done", state === "done");
+  ringFg.style.strokeDashoffset = state === "indet" ? CIRC * 0.75 : CIRC * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  $("#ringPct").innerHTML = state === "done"
+    ? '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+    : state === "indet" ? "" : Math.round(pct) + "%";
+}
+function openSheet(title) {
+  $("#sheetTitle").textContent = title; $("#sheetSub").textContent = "Starting…"; $("#sheetAction").innerHTML = "";
+  setRing(0, "indet"); sheet.classList.add("on"); scrim.classList.add("on");
+}
+function closeSheet() {
+  sheet.classList.remove("on"); scrim.classList.remove("on"); clearTimeout(pollTimer);
+  out.querySelectorAll(".row").forEach((b) => b.disabled = false);
+}
+$("#closeSheet").onclick = closeSheet; scrim.onclick = closeSheet;
+
 async function start(d, opt) {
-  const box = $("#job");
-  out.querySelectorAll(".opt").forEach((b) => b.disabled = true);
-  box.innerHTML = `<div class="job"><b>${esc(opt.label)}</b><div class="bar"><i></i></div><small>Starting…</small></div>`;
+  out.querySelectorAll(".row").forEach((b) => b.disabled = true);
+  openSheet(opt.label);
   try {
     const r = await fetch("/api/jobs", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: d.url, option: opt.id, media_url: opt.media_url || null }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || "Couldn't start the download.");
-    poll(j.id, opt);
-  } catch (e) {
-    box.innerHTML = `<div class="job err">${esc(e.message)}</div>`;
-    out.querySelectorAll(".opt").forEach((b) => b.disabled = false);
-  }
+    poll(j.id);
+  } catch (e) { failSheet(e.message); }
 }
-
-async function poll(id, opt) {
-  const box = $("#job");
-  const r = await fetch("/api/jobs/" + id);
-  const j = await r.json();
-  if (!r.ok) { box.innerHTML = `<div class="job err">${esc(j.detail)}</div>`; return; }
-  if (j.status === "error") {
-    box.innerHTML = `<div class="job err">${esc(j.error || "The download failed.")}</div>`;
-    out.querySelectorAll(".opt").forEach((b) => b.disabled = false);
-    return;
-  }
+function failSheet(msg) {
+  ring.classList.remove("indet"); $("#ringPct").innerHTML = "";
+  ringFg.style.stroke = "var(--red)"; ringFg.style.strokeDashoffset = 0;
+  $("#sheetTitle").textContent = "Couldn't download";
+  $("#sheetSub").textContent = msg || "The download failed.";
+  $("#sheetAction").innerHTML = "";
+  out.querySelectorAll(".row").forEach((b) => b.disabled = false);
+}
+async function poll(id) {
+  let j;
+  try {
+    const r = await fetch("/api/jobs/" + id); j = await r.json();
+    if (!r.ok) return failSheet(j.detail);
+  } catch { pollTimer = setTimeout(() => poll(id), 1500); return; }
+  ringFg.style.stroke = "";
+  if (j.status === "error") return failSheet(j.error);
   if (j.status === "done") {
-    box.innerHTML = `<div class="job"><b>Ready</b> <small>${esc(j.file_name)} · ${fmtSize(j.size)}</small>
-      <a class="primary save" href="/api/jobs/${id}/file" download>Save file</a>
-      <p class="hint">On iPhone it goes to Files → Downloads.</p></div>`;
-    out.querySelectorAll(".opt").forEach((b) => b.disabled = false);
+    setRing(100, "done");
+    $("#sheetTitle").textContent = "Ready to save";
+    $("#sheetSub").textContent = [j.file_name, fmtSize(j.size)].filter(Boolean).join(" · ");
+    $("#sheetAction").innerHTML = `<a class="cta" href="/api/jobs/${id}/file" download>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Save File</a>
+      <div class="hint">On iPhone it goes to Files, under Downloads.</div>`;
+    out.querySelectorAll(".row").forEach((b) => b.disabled = false);
     return;
   }
-  const label = j.status === "processing" ? "Finishing up (merging audio and video)…"
-    : `${j.progress ? j.progress + "%" : "Downloading…"}${j.speed ? " · " + j.speed : ""}${j.eta ? " · " + fmtTime(j.eta) + " left" : ""}`;
-  box.querySelector(".bar i").style.width = (j.status === "processing" ? 100 : j.progress) + "%";
-  box.querySelector("small").textContent = label;
-  setTimeout(() => poll(id, opt), 1000);
+  if (j.status === "processing") {
+    setRing(0, "indet"); $("#sheetSub").textContent = "Finishing up…";
+  } else if (j.progress) {
+    setRing(j.progress, "pct");
+    $("#sheetSub").textContent = [j.speed, j.eta ? fmtTime(j.eta) + " left" : ""].filter(Boolean).join(" · ") || "Downloading…";
+  } else {
+    setRing(0, "indet"); $("#sheetSub").textContent = "Downloading…";
+  }
+  pollTimer = setTimeout(() => poll(id), 1000);
 }
 
-// Open with ?url=… (handy for iOS Shortcuts "Share → Ultra DL").
+// Open with ?url=… (handy for an iOS Shortcut on the Share sheet).
 const q = new URLSearchParams(location.search).get("url");
 if (q) lookup(q);
 </script>

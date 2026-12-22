@@ -1,0 +1,35 @@
+name: iPhone screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: ["static/**", "scripts/screenshots.mjs", ".github/workflows/screenshots.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install fastapi "uvicorn[standard]" httpx yt-dlp
+      - run: npm i --no-save playwright@1 && npx playwright install --with-deps webkit
+      - run: |
+          uvicorn app.main:app --port 8000 &
+          sleep 4
+          node scripts/screenshots.mjs http://127.0.0.1:8000
+      - name: Commit screenshots to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet || (git commit -m "Update iPhone screenshots" && git push)

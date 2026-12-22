@@ -210,6 +210,47 @@
     details.row[open] .acc { transform: rotate(90deg); }
     details.row .acc { transition: transform .2s; }
     details.row p { margin: 0; padding: 0 16px 14px 60px; color: var(--label2); font-size: 15px; letter-spacing: -.24px; }
+    /* Nav bar glass button */
+    .navbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--label);
+      margin-bottom: 4px; transition: transform .15s; }
+    .navbtn:active { transform: scale(.92); }
+
+    /* Auto-download status line under the button */
+    .auto { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 18px;
+      font-size: 15px; letter-spacing: -.24px; width: 100%; text-align: left; }
+    .auto .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff;
+      background: var(--green); flex: none; }
+    .auto .tx { flex: 1; } .auto .s { color: var(--label2); font-size: 13px; }
+
+    /* iOS switch */
+    .switch { position: relative; width: 51px; height: 31px; flex: none; }
+    .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+    .switch i { position: absolute; inset: 0; border-radius: 16px; background: var(--fill); transition: background .25s; }
+    .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+      background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 1px 1px rgba(0,0,0,.16); transition: transform .25s cubic-bezier(.3,.7,.3,1.2); }
+    .switch input:checked + i { background: var(--green); }
+    .switch input:checked + i::after { transform: translateX(20px); }
+
+    /* Segmented control */
+    .seg { display: flex; padding: 2px; border-radius: 10px; background: var(--fill); margin: 0 16px; position: relative; }
+    .seg button { flex: 1; height: 32px; border-radius: 8px; font-size: 13px; font-weight: 500; letter-spacing: -.08px; }
+    .seg button.on { background: var(--glass-strong); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); font-weight: 600; }
+
+    /* Settings sheet */
+    .sheet.tall { top: calc(env(safe-area-inset-top) + 44px); bottom: 0; left: 0; right: 0; border-radius: 34px 34px 0 0;
+      padding: 8px 0 0; display: flex; flex-direction: column; max-width: 560px; }
+    .sheet.tall .bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 6px; }
+    .sheet.tall .bar h3 { font-size: 17px; padding: 0; }
+    .sheet.tall .scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px calc(env(safe-area-inset-bottom) + 30px); flex: 1; }
+    .done { color: var(--blue); font-weight: 600; font-size: 17px; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--fill); }
+    .check { color: var(--blue); flex: none; visibility: hidden; }
+    .row.sel .check { visibility: visible; }
+    .note { margin: 7px 16px 0; color: var(--label2); font-size: 13px; letter-spacing: -.08px; }
+    .note ol { margin: 6px 0 0; padding-left: 18px; } .note li { margin: 3px 0; }
+    .note code { font: 12px ui-monospace, Menlo, monospace; background: var(--fill); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
+    .group.plain { background: var(--glass-strong); box-shadow: none; }
+    .group.plain::before { display: none; }
+
     .foot { text-align: center; color: var(--label3); font-size: 12px; margin-top: 24px; }
   </style>
 </head>
@@ -223,9 +264,9 @@
       <h1>Downloader</h1>
       <p>Save from almost any link</p>
     </div>
-    <div class="appicon" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
-    </div>
+    <button class="navbtn glass" id="openSettings" aria-label="Settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2.2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2.2"/></svg>
+    </button>
   </header>
 
   <form id="f" autocomplete="off">
@@ -240,6 +281,7 @@
     </div>
     <button class="cta" id="go">Find Media</button>
   </form>
+  <div id="autoNote"></div>
 
   <div class="chips" aria-label="Works with">
     <span class="chip glass"><i class="dot" style="background:var(--red)"></i>YouTube</span>
@@ -299,12 +341,128 @@
   <div id="sheetAction"></div>
 </section>
 
+<section class="sheet tall glass" id="settings" aria-label="Settings">
+  <div class="grab"></div>
+  <div class="bar"><span style="width:64px"></span><h3>Settings</h3><button class="done" id="closeSettings">Done</button></div>
+  <div class="scroll">
+    <div class="group plain">
+      <label class="row" style="cursor:pointer">
+        <span class="ic" style="background:var(--green)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
+        <span class="tx"><div class="t">Auto-download</div></span>
+        <span class="switch"><input type="checkbox" id="sAuto"><i></i></span>
+      </label>
+      <label class="row" style="cursor:pointer">
+        <span class="ic" style="background:var(--blue)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span>
+        <span class="tx"><div class="t">Save when ready</div></span>
+        <span class="switch"><input type="checkbox" id="sSave"><i></i></span>
+      </label>
+    </div>
+    <div class="note">When Auto-download is on, a link you paste or share starts downloading with the choices below. Save when ready opens the file as soon as it's done. On iPhone, Safari still asks you to tap Download once for each file.</div>
+
+    <div class="hdr">Download as</div>
+    <div class="seg" id="sKind"><button data-v="video">Video</button><button data-v="audio">Audio (MP3)</button></div>
+
+    <div class="hdr">Video quality</div>
+    <div class="group plain" id="sQuality"></div>
+    <div class="note">If a video doesn't come in that size, you get the next size down.</div>
+
+    <div class="hdr">Galleries and boards</div>
+    <div class="group plain" id="sGallery"></div>
+
+    <div class="hdr">Share from other apps</div>
+    <div class="group plain">
+      <details class="row sepd">
+        <summary>
+          <span class="ic" style="background:var(--indigo)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4"/><path d="m8 8 4-4 4 4"/><path d="M6 12H5v8h14v-8h-1"/></svg></span>
+          <span class="tx t">Set up the Share button</span>
+          <svg class="acc" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>
+        </summary>
+        <div class="note" style="margin:0;padding:0 16px 14px 60px">
+          Make a Shortcut once, then tap Share in TikTok, Instagram, Pinterest or any app and pick it.
+          <ol>
+            <li>Open Shortcuts and tap +.</li>
+            <li>Tap the (i) button and turn on Show in Share Sheet. Set it to receive URLs.</li>
+            <li>Add the action URL Encode with Shortcut Input.</li>
+            <li>Add the action URL with <code id="shortcutUrl"></code> followed by the URL Encoded Text.</li>
+            <li>Add Open URLs, and name it Ultra Download.</li>
+          </ol>
+          With Auto-download on, the download starts as soon as the page opens.
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
 <script>
 const $ = (s) => document.querySelector(s);
 const out = $("#out"), errBox = $("#err"), go = $("#go"), urlIn = $("#url"), fieldBox = $("#fieldBox");
 const sheet = $("#sheet"), scrim = $("#scrim"), ring = $("#ring"), ringFg = $("#ringFg");
 const CIRC = 175.9;
 let pollTimer = null;
+
+/* ---------- settings, kept on this device ---------- */
+const DEFAULTS = { auto: false, save: true, kind: "video", quality: "best", gallery: "all" };
+const QUALITIES = [["best", "Best available"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p (smallest)"]];
+const GALLERY = [["all", "Every item (ZIP)"], ["first", "First item only"]];
+let settings = loadSettings();
+function loadSettings() {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("ud.settings") || "{}") }; }
+  catch { return { ...DEFAULTS }; }
+}
+function saveSettings() { localStorage.setItem("ud.settings", JSON.stringify(settings)); renderAutoNote(); }
+function qualityLabel() {
+  if (settings.kind === "audio") return "Audio (MP3)";
+  return settings.quality === "best" ? "Best quality MP4" : settings.quality + "p MP4";
+}
+function renderAutoNote() {
+  $("#autoNote").innerHTML = settings.auto ? `<button class="auto glass" id="autoBtn">
+      <span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg></span>
+      <span class="tx"><div>Auto-download is on</div><div class="s">${esc(qualityLabel())}${settings.save ? " · saves when ready" : ""}</div></span>${CHEV}</button>` : "";
+  const b = $("#autoBtn"); if (b) b.onclick = openSettings;
+}
+function choiceRows(box, list, key) {
+  box.innerHTML = list.map(([v, label]) => `<button class="row${settings[key] === v ? " sel" : ""}" data-v="${v}">
+      <span class="tx t">${esc(label)}</span>
+      <svg class="check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>`).join("");
+  box.querySelectorAll("button").forEach((b) => b.onclick = () => { settings[key] = b.dataset.v; saveSettings(); renderSettings(); });
+}
+function renderSettings() {
+  $("#sAuto").checked = settings.auto; $("#sSave").checked = settings.save;
+  $("#sKind").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === settings.kind));
+  choiceRows($("#sQuality"), QUALITIES, "quality");
+  choiceRows($("#sGallery"), GALLERY, "gallery");
+  $("#sQuality").style.opacity = settings.kind === "audio" ? .45 : 1;
+  $("#shortcutUrl").textContent = location.origin + "/?url=";
+}
+function openSettings() { renderSettings(); $("#settings").classList.add("on"); scrim.classList.add("on"); }
+function closeSettings() { $("#settings").classList.remove("on"); if (!sheet.classList.contains("on")) scrim.classList.remove("on"); }
+$("#openSettings").onclick = openSettings;
+$("#closeSettings").onclick = closeSettings;
+$("#sAuto").onchange = (e) => { settings.auto = e.target.checked; saveSettings(); };
+$("#sSave").onchange = (e) => { settings.save = e.target.checked; saveSettings(); };
+$("#sKind").querySelectorAll("button").forEach((b) => b.onclick = () => { settings.kind = b.dataset.v; saveSettings(); renderSettings(); });
+
+/* Pick the option that matches the saved settings. */
+function autoPick(d) {
+  const opts = d.options || [], byId = (id) => opts.find((o) => o.id === id);
+  if (!opts.length) return null;
+  if (settings.kind === "audio") {
+    const a = byId("ytdlp:mp3") || opts.find((o) => o.kind === "audio");
+    if (a) return a;
+  }
+  if (byId("ytdlp:best")) {
+    if (settings.quality === "best") return byId("ytdlp:best");
+    const want = +settings.quality;
+    const sizes = opts.map((o) => /^ytdlp:h(\d+)$/.exec(o.id)).filter(Boolean).map((m) => +m[1]).sort((a, b) => b - a);
+    const top = +((/\((\d+)p\)/.exec(byId("ytdlp:best").label) || [])[1] || 0);
+    if (top && top <= want) return byId("ytdlp:best");
+    const fit = sizes.find((h) => h <= want);
+    if (fit) return byId("ytdlp:h" + fit);
+    return sizes.length ? byId("ytdlp:h" + sizes[sizes.length - 1]) : byId("ytdlp:best"); // smallest there is
+  }
+  if (byId("gdl:all")) return settings.gallery === "all" ? byId("gdl:all") : byId("gdl:1") || opts[1];
+  return opts[0];
+}
 
 const TINT = { video: "var(--blue)", audio: "var(--pink)", image: "var(--purple)", file: "var(--teal)" };
 const GLYPH = {
@@ -353,7 +511,7 @@ $("#paste").onclick = async () => {
 };
 $("#f").onsubmit = (e) => { e.preventDefault(); urlIn.blur(); lookup(urlIn.value.trim()); };
 
-async function lookup(url) {
+async function lookup(url, auto = true) {
   if (!url) return;
   if (!/^https?:\/\//i.test(url)) url = "https://" + url;
   urlIn.value = url; fieldBox.classList.add("has");
@@ -364,6 +522,10 @@ async function lookup(url) {
     const data = await r.json();
     if (!r.ok) throw new Error(data.detail || "Something went wrong.");
     render(data);
+    if (auto && settings.auto && data.kind !== "list") {
+      const opt = autoPick(data);
+      if (opt) start(data, opt, true);
+    }
   } catch (e) { showErr(e.message); }
   finally { go.disabled = false; go.textContent = "Find Media"; }
 }
@@ -416,9 +578,10 @@ function closeSheet() {
   sheet.classList.remove("on"); scrim.classList.remove("on"); clearTimeout(pollTimer);
   out.querySelectorAll(".row").forEach((b) => b.disabled = false);
 }
-$("#closeSheet").onclick = closeSheet; scrim.onclick = closeSheet;
+$("#closeSheet").onclick = closeSheet;
+scrim.onclick = () => { closeSettings(); closeSheet(); };
 
-async function start(d, opt) {
+async function start(d, opt, auto = false) {
   out.querySelectorAll(".row").forEach((b) => b.disabled = true);
   openSheet(opt.label);
   try {
@@ -426,7 +589,7 @@ async function start(d, opt) {
       body: JSON.stringify({ url: d.url, option: opt.id, media_url: opt.media_url || null }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.detail || "Couldn't start the download.");
-    poll(j.id);
+    poll(j.id, auto);
   } catch (e) { failSheet(e.message); }
 }
 function failSheet(msg) {
@@ -437,12 +600,12 @@ function failSheet(msg) {
   $("#sheetAction").innerHTML = "";
   out.querySelectorAll(".row").forEach((b) => b.disabled = false);
 }
-async function poll(id) {
+async function poll(id, auto = false) {
   let j;
   try {
     const r = await fetch("/api/jobs/" + id); j = await r.json();
     if (!r.ok) return failSheet(j.detail);
-  } catch { pollTimer = setTimeout(() => poll(id), 1500); return; }
+  } catch { pollTimer = setTimeout(() => poll(id, auto), 1500); return; }
   ringFg.style.stroke = "";
   if (j.status === "error") return failSheet(j.error);
   if (j.status === "done") {
@@ -453,6 +616,8 @@ async function poll(id) {
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>Save File</a>
       <div class="hint">On iPhone it goes to Files, under Downloads.</div>`;
     out.querySelectorAll(".row").forEach((b) => b.disabled = false);
+    // Hand the file to the browser. iPhone Safari still shows its own Download prompt.
+    if (auto && settings.save) setTimeout(() => { location.href = `/api/jobs/${id}/file`; }, 400);
     return;
   }
   if (j.status === "processing") {
@@ -463,12 +628,16 @@ async function poll(id) {
   } else {
     setRing(0, "indet"); $("#sheetSub").textContent = "Downloading…";
   }
-  pollTimer = setTimeout(() => poll(id), 1000);
+  pollTimer = setTimeout(() => poll(id, auto), 1000);
 }
 
 // Open with ?url=… (handy for an iOS Shortcut on the Share sheet).
 const q = new URLSearchParams(location.search).get("url");
-if (q) lookup(q);
+renderAutoNote();
+if (q) {
+  history.replaceState(null, "", location.pathname); // so a refresh doesn't download it again
+  lookup(q);
+}
 </script>
 </body>
 </html>

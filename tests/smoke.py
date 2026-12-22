@@ -66,16 +66,7 @@ try:
     rows.append((ok, "instagram embed fallback", f"{len(r['options']) if r else 0} video(s) found"))
     print(f"{'PASS' if ok else 'FAIL'} instagram embed fallback", flush=True)
     if GH:
-        from app.extract import http_client
-        with http_client() as c:
-            resp = c.get("https://www.instagram.com/p/Chunk8-jurw/embed/captioned/")
-        t = resp.text
-        diag = (f"status {resp.status_code}, {len(t)} chars, video_url:{t.count('video_url')}, "
-                f"mp4:{t.count('.mp4')}, login:{t.count('login')}, EmbeddedMedia:{t.count('EmbeddedMedia')}, "
-                f"contextJSON:{t.count('contextJSON')}, gql_data:{t.count('gql_data')}")
-        i = t.find("video_url"); snip = t[max(0, i - 80):i + 160] if i >= 0 else ""
-        snip = snip.replace("\n", " ").replace("::", ":")
-        print(f"::notice title=IG-EMBED {'PASS' if ok else 'FAIL'}::{len(r['options']) if r else 0} video(s) found; {diag}; snip={snip}", flush=True)
+        print(f"::notice title=IG-EMBED {'PASS' if ok else 'FAIL'}::{len(r['options']) if r else 0} video(s) found", flush=True)
 except Exception as exc:  # noqa: BLE001
     rows.append((False, "instagram embed fallback", f"error: {exc}"))
 

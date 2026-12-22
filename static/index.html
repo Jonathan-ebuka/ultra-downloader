@@ -33,7 +33,7 @@
 
       /* Liquid Glass material */
       --glass: rgba(255, 255, 255, .52);
-      --glass-strong: rgba(255, 255, 255, .72);
+      --glass-strong: rgba(250, 250, 252, .88);
       --glass-edge: rgba(255, 255, 255, .85);
       --glass-shade: rgba(0, 0, 0, .08);
       --glass-blur: blur(28px) saturate(185%);
@@ -51,7 +51,7 @@
         --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --pink: #ff375f;
         --purple: #bf5af2; --teal: #40c8e0; --red: #ff453a; --indigo: #5e5ce6;
         --glass: rgba(40, 40, 46, .48);
-        --glass-strong: rgba(44, 44, 50, .70);
+        --glass-strong: rgba(36, 36, 40, .88);
         --glass-edge: rgba(255, 255, 255, .22);
         --glass-shade: rgba(0, 0, 0, .35);
         --shadow: 0 14px 40px rgba(0, 0, 0, .45), 0 2px 8px rgba(0, 0, 0, .3);
@@ -59,7 +59,8 @@
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--label);
+    html { background: var(--bg); }
+    html, body { margin: 0; min-height: 100%; background: transparent; color: var(--label);
       font: 17px/1.29 var(--font); letter-spacing: -0.41px; -webkit-font-smoothing: antialiased; }
     button, input { font: inherit; letter-spacing: inherit; color: inherit; }
     button { border: 0; background: none; padding: 0; cursor: pointer; }
@@ -67,18 +68,19 @@
 
     /* Ambient wallpaper behind the glass. When a link loads, its thumbnail
        becomes the wallpaper, like Now Playing in a music app. */
-    .wall { position: fixed; inset: -20%; z-index: -2; overflow: hidden; pointer-events: none; }
-    .blob { position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(70px); opacity: .55;
-      animation: drift 22s ease-in-out infinite alternate; }
-    .b1 { background: var(--blue); top: -5%; left: -10%; }
-    .b2 { background: var(--pink); top: 30%; right: -20%; animation-delay: -6s; opacity: .42; }
-    .b3 { background: var(--teal); bottom: -15%; left: 10%; animation-delay: -12s; opacity: .45; }
-    @media (prefers-color-scheme: dark) { .blob { opacity: .38; } .b2 { opacity: .3; } }
-    @keyframes drift { to { transform: translate(6vmax, 4vmax) scale(1.12); } }
+    .wall { position: fixed; inset: -10%; z-index: -2; pointer-events: none;
+      background:
+        radial-gradient(55% 40% at 12% 8%, color-mix(in srgb, var(--blue) 42%, transparent), transparent 72%),
+        radial-gradient(50% 38% at 95% 38%, color-mix(in srgb, var(--pink) 30%, transparent), transparent 72%),
+        radial-gradient(60% 40% at 25% 92%, color-mix(in srgb, var(--teal) 34%, transparent), transparent 72%),
+        radial-gradient(40% 30% at 80% 85%, color-mix(in srgb, var(--purple) 26%, transparent), transparent 70%),
+        var(--bg);
+      animation: drift 24s ease-in-out infinite alternate; }
+    @keyframes drift { to { transform: translate(3%, 2%) scale(1.06); } }
     .art { position: fixed; inset: -10%; z-index: -1; background-size: cover; background-position: center;
       filter: blur(60px) saturate(1.6); opacity: 0; transform: scale(1.1); transition: opacity .6s; pointer-events: none; }
     .art.on { opacity: .6; }
-    @media (prefers-reduced-motion: reduce) { .blob { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .wall { animation: none; } }
 
     /* The glass itself: blur + tint + a bright rim and a soft inner shine. */
     .glass {
@@ -95,6 +97,11 @@
       mix-blend-mode: soft-light;
     }
 
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      :root { --glass: rgba(255, 255, 255, .86); --glass-strong: rgba(255, 255, 255, .97); }
+      @media (prefers-color-scheme: dark) { :root { --glass: rgba(30, 30, 34, .9); --glass-strong: rgba(30, 30, 34, .98); } }
+    }
+    .sheet h3 { padding-right: 40px; }
     main { max-width: 560px; margin: 0 auto;
       padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 120px); }
 
@@ -171,7 +178,7 @@
     .banner svg { color: var(--red); flex: none; margin-top: 1px; }
 
     /* Bottom sheet for a running download */
-    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.18); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
+    .scrim { position: fixed; inset: 0; background: rgba(0,0,0,.28); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; pointer-events: none; transition: opacity .3s; z-index: 5; }
     .scrim.on { opacity: 1; pointer-events: auto; }
     .sheet { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 6;
       max-width: 544px; margin: 0 auto; border-radius: 34px; padding: 8px 20px 20px;
@@ -181,13 +188,13 @@
     .sheet h3 { margin: 0; font: 600 17px/1.3 var(--font); display: flex; align-items: center; gap: 10px; }
     .sheet .sub { color: var(--label2); font-size: 15px; margin-top: 3px; letter-spacing: -.24px; min-height: 20px; }
     .ring { width: 64px; height: 64px; margin: 18px auto 6px; position: relative; }
-    .ring svg { transform: rotate(-90deg); }
+    .ring > svg { transform: rotate(-90deg); }
     .ring circle { fill: none; stroke-width: 6; }
     .ring .bgc { stroke: var(--fill); }
     .ring .fg { stroke: var(--blue); stroke-linecap: round; transition: stroke-dashoffset .4s; }
     .ring .pct { position: absolute; inset: 0; display: grid; place-items: center; font: 600 15px var(--font-round);
       font-variant-numeric: tabular-nums; }
-    .ring.indet svg { animation: spin 1s linear infinite; }
+    .ring.indet > svg { animation: spin 1s linear infinite; }
     .ring.done .fg { stroke: var(--green); }
     @keyframes spin { to { transform: rotate(270deg); } }
     .sheet .cta { text-decoration: none; }
@@ -209,7 +216,7 @@
   </style>
 </head>
 <body>
-<div class="wall" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="wall" aria-hidden="true"></div>
 <div class="art" id="art" aria-hidden="true"></div>
 
 <main>

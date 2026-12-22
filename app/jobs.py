@@ -37,6 +37,8 @@ class Job:
     url: str
     option: str
     media_url: str | None = None
+    media_urls: list[str] = field(default_factory=list)
+    files: list[Path] = field(default_factory=list)
     status: str = "queued"  # queued | downloading | processing | done | error
     progress: float = 0.0
     speed: str | None = None
@@ -61,6 +63,8 @@ class Job:
             "error": self.error,
             "file_name": self.file_name,
             "size": size,
+            # Every file on its own, so a phone can save them all to Photos at once.
+            "files": [{"name": f.name, "size": f.stat().st_size} for f in self.files if f.exists()],
         }
 
 
@@ -69,12 +73,18 @@ _lock = threading.Lock()
 _pool = ThreadPoolExecutor(max_workers=WORKERS)
 
 
-def create_job(url: str, option: str, media_url: str | None = None) -> Job:
+MAX_ITEMS = 50
+
+
+def create_job(url: str, option: str, media_url: str | None = None, media_urls: list[str] | None = None) -> Job:
     cleanup()
     check_public_url(url)
     if media_url:
         check_public_url(media_url)
-    job = Job(id=uuid.uuid4().hex, url=url, option=option, media_url=media_url)
+    media_urls = (media_urls or [])[:MAX_ITEMS]
+    for u in media_urls:
+        check_public_url(u)
+    job = Job(id=uuid.uuid4().hex, url=url, option=option, media_url=media_url, media_urls=media_urls)
     job.dir.mkdir(parents=True, exist_ok=True)
     with _lock:
         _jobs[job.id] = job
@@ -109,6 +119,12 @@ def _run(job: Job):
             _run_direct(job, job.url)
         elif engine == "page":
             _run_direct(job, job.media_url or job.url)
+        elif engine == "multi":
+            if not job.media_urls:
+                raise RuntimeError("No items to download.")
+            for i, u in enumerate(job.media_urls, 1):
+                job.progress = (i - 1) * 100 / len(job.media_urls)
+                _run_direct(job, u, prefix=f"{i:02d}-", track=False)
         else:
             raise RuntimeError("Unknown download option.")
         _finish(job)
@@ -122,6 +138,8 @@ def _finish(job: Job):
     files = [p for p in job.dir.rglob("*") if p.is_file() and not p.name.endswith((".part", ".ytdl"))]
     if not files:
         raise RuntimeError("The download finished but no file came out.")
+    files.sort(key=lambda p: p.name)
+    job.files = files
     if len(files) == 1:
         path = files[0]
     else:
@@ -218,9 +236,9 @@ def _run_gallerydl(job: Job, arg: str):
 
 # ---------------------------------------------------------------- direct
 
-def _run_direct(job: Job, media_url: str):
+def _run_direct(job: Job, media_url: str, prefix: str = "", track: bool = True):
     name = Path(urlparse(media_url).path).name or "download"
-    name = "".join(c for c in name if c.isalnum() or c in "._- ")[:120] or "download"
+    name = prefix + ("".join(c for c in name if c.isalnum() or c in "._- ")[:120] or "download")
     out = job.dir / name
     with http_client(timeout=60) as client:
         with client.stream("GET", media_url, headers={"Referer": job.url}) as resp:
@@ -242,7 +260,7 @@ def _run_direct(job: Job, media_url: str):
                     done += len(chunk)
                     if done > MAX_BYTES:
                         raise RuntimeError("That file is bigger than this server allows.")
-                    if total:
+                    if total and track:
                         job.progress = min(99.0, done * 100 / total)
                     elapsed = max(time.time() - start, 0.1)
                     job.speed = f"{done / elapsed / 1024 / 1024:.1f}MiB/s"

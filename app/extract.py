@@ -413,6 +413,10 @@ def _direct_or_page(url: str) -> dict[str, Any] | None:
         )
     if not options:
         return None
+    imgs = [o for o in options[:10] if o["kind"] == "image"]
+    if len(imgs) > 1:
+        options.insert(0, {"id": "multi:all", "label": f"All {len(imgs)} images", "kind": "image",
+                           "media_urls": [o["media_url"] for o in imgs]})
     title = parser.meta.get("og:title") or parser.title or _site_name(url)
     thumb = next((o["media_url"] for o in options if o["kind"] == "image"), None)
     return {
@@ -458,6 +462,11 @@ def _tweet_info(url: str) -> dict[str, Any] | None:
         })
     if not options:
         return None
+    if len(options) > 1:
+        kinds = {o["kind"] for o in options}
+        noun = "photos" if kinds == {"image"} else "videos" if kinds == {"video"} else "items"
+        options.insert(0, {"id": "multi:all", "label": f"All {len(options)} {noun}", "kind": "image" if noun == "photos" else "file",
+                           "media_urls": [o["media_url"] for o in options], "preview": None})
     author = (tweet.get("author") or {}).get("screen_name")
     text = " ".join((tweet.get("text") or "").split())[:140]
     return {

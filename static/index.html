@@ -248,7 +248,9 @@
     .note { margin: 7px 16px 0; color: var(--label2); font-size: 13px; letter-spacing: -.08px; }
     .note ol { margin: 6px 0 0; padding-left: 18px; } .note li { margin: 3px 0; }
     .note code { font: 12px ui-monospace, Menlo, monospace; background: var(--fill); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
+    .sheet.tall { background: color-mix(in srgb, var(--bg) 92%, transparent); }
     .group.plain { background: var(--glass-strong); box-shadow: none; }
+    .group.plain .row:not(:has(.ic))::after { left: 16px; }
     .group.plain::before { display: none; }
 
     .foot { text-align: center; color: var(--label3); font-size: 12px; margin-top: 24px; }

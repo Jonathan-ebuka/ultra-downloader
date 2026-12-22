@@ -1,0 +1,61 @@
+// Takes iPhone screenshots of the page with sample data, no real downloads.
+// Run: npx playwright install --with-deps webkit && node scripts/screenshots.mjs http://127.0.0.1:8000
+import { webkit, devices } from "playwright";
+import { mkdirSync } from "node:fs";
+
+const base = process.argv[2] || "http://127.0.0.1:8000";
+const outDir = "docs/screenshots";
+mkdirSync(outDir, { recursive: true });
+
+// An original sample picture so the screenshots have something to show.
+const art = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff7a59"/><stop offset=".55" stop-color="#ffb36b"/><stop offset="1" stop-color="#6b4fd8"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#s)"/><circle cx="880" cy="300" r="110" fill="#ffe7a3"/>
+<path d="M0 520 260 330 430 460 640 280 900 500 1080 380 1280 520V720H0Z" fill="#3b2a7a"/>
+<path d="M0 600 300 470 520 590 760 450 1000 610 1280 500V720H0Z" fill="#241a4f"/></svg>`;
+
+const info = {
+  url: "https://www.pinterest.com/pin/664281013778109217/",
+  engine: "yt-dlp", kind: "single", source: "pinterest.com",
+  title: "Golden hour over the hills, a calm 30 second timelapse",
+  uploader: "studio.lagos", duration: 31, thumbnail: "https://example.com/t.jpg",
+  options: [
+    { id: "ytdlp:best", label: "Best quality MP4 (1080p)", kind: "video", note: "Plays on iPhone" },
+    { id: "ytdlp:h720", label: "720p MP4", kind: "video" },
+    { id: "ytdlp:h480", label: "480p MP4", kind: "video" },
+    { id: "ytdlp:mp3", label: "Audio only (MP3)", kind: "audio" },
+  ],
+  entries: [],
+};
+
+let jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
+
+async function shoot(scheme, name, steps) {
+  const ctx = await webkit.launch().then((b) => b.newContext({ ...devices["iPhone 15 Pro"], deviceScaleFactor: 2, colorScheme: scheme }));
+  const page = await ctx.newPage();
+  await page.route("**/api/info", (r) => r.fulfill({ json: info }));
+  await page.route("**/api/thumb**", (r) => r.fulfill({ body: art, contentType: "image/svg+xml" }));
+  await page.route("**/api/jobs", (r) => r.fulfill({ json: { id: "demo", status: "queued", progress: 0 } }));
+  await page.route("**/api/jobs/demo", (r) => r.fulfill({ json: jobState }));
+  await page.goto(base + "/");
+  await steps(page);
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${outDir}/${name}.png` });
+  await ctx.browser().close();
+  console.log("saved", name);
+}
+
+const find = async (p) => { await p.fill("#url", info.url); await p.click("#go"); await p.waitForSelector(".media"); };
+
+await shoot("light", "1-home-light", async () => {});
+await shoot("light", "2-result-light", find);
+await shoot("dark", "3-result-dark", find);
+await shoot("light", "4-downloading-light", async (p) => {
+  jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
+});
+await shoot("dark", "5-ready-dark", async (p) => {
+  jobState = { id: "demo", status: "done", progress: 100, file_name: "Golden hour over the hills.mp4", size: 18874368 };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
+});
+await shoot("dark", "6-home-dark", async () => {});

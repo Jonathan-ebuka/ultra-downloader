@@ -30,8 +30,9 @@ const info = {
 
 let jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
 
-async function shoot(scheme, name, steps) {
+async function shoot(scheme, name, steps, saved = null) {
   const ctx = await webkit.launch().then((b) => b.newContext({ ...devices["iPhone 15 Pro"], deviceScaleFactor: 2, colorScheme: scheme }));
+  if (saved) await ctx.addInitScript((v) => localStorage.setItem("ud.settings", v), JSON.stringify(saved));
   const page = await ctx.newPage();
   await page.route("**/api/info", (r) => r.fulfill({ json: info }));
   await page.route("**/api/thumb**", (r) => r.fulfill({ body: art, contentType: "image/svg+xml" }));
@@ -59,3 +60,12 @@ await shoot("dark", "5-ready-dark", async (p) => {
   await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
 });
 await shoot("dark", "6-home-dark", async () => {});
+await shoot("light", "7-settings-light", async (p) => { await p.click("#openSettings"); await p.waitForTimeout(700); },
+  { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
+await shoot("dark", "8-settings-dark", async (p) => { await p.click("#openSettings"); await p.waitForTimeout(700); },
+  { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
+await shoot("light", "9-auto-on-light", async () => {}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
+await shoot("light", "10-shared-link-autostart", async (p) => {
+  jobState = { id: "demo", status: "downloading", progress: 38, speed: "3.1MiB/s", eta: 9 };
+  await p.goto(base + "/?url=" + encodeURIComponent(info.url)); await p.waitForSelector(".media"); await p.waitForTimeout(1500);
+}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });

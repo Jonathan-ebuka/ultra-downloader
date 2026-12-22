@@ -58,6 +58,16 @@ for url in links:
     line = f"{'PASS' if ok else 'FAIL'} {url} | {detail} | {secs:.0f}s"
     print(line, flush=True)
 
+# Instagram's lighter embed page, used when the post page turns the server away.
+try:
+    from app.extract import _instagram_info
+    r = _instagram_info("https://www.instagram.com/reel/Chunk8-jurw/")
+    ok = bool(r and r["options"])
+    rows.append((ok, "instagram embed fallback", f"{len(r['options']) if r else 0} video(s) found"))
+    print(f"{'PASS' if ok else 'FAIL'} instagram embed fallback", flush=True)
+except Exception as exc:  # noqa: BLE001
+    rows.append((False, "instagram embed fallback", f"error: {exc}"))
+
 passed = sum(r[0] for r in rows)
 print(f"\n{passed}/{len(rows)} links worked")
 if GH:

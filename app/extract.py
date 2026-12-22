@@ -420,6 +420,7 @@ def _direct_or_page(url: str) -> dict[str, Any] | None:
     title = parser.meta.get("og:title") or parser.title or _site_name(url)
     thumb = next((o["media_url"] for o in options if o["kind"] == "image"), None)
     return {
+        "page_type": (parser.meta.get("og:type") or "").lower(),
         "engine": "page",
         "kind": "single",
         "title": title[:140],
@@ -480,6 +481,56 @@ def _tweet_info(url: str) -> dict[str, Any] | None:
     }
 
 
+_IG_RE = re.compile(r"^https?://(?:www\.|m\.)?instagram\.com/(?:[^/]+/)?(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)", re.I)
+# Links whose page is about a video, so a picture alone means the video was missed.
+_VIDEO_PATH_RE = re.compile(r"/(reel|reels|tv|video|videos|watch|shorts|clip|clips)(/|\?|$)", re.I)
+
+
+def _unescape_json_str(v: str) -> str:
+    try:
+        return json.loads(f'"{v}"')
+    except ValueError:
+        return v.replace("\\/", "/")
+
+
+def _instagram_info(url: str) -> dict[str, Any] | None:
+    """Instagram often turns servers away from the post itself; its embed page
+    is lighter and still carries the video address for many public posts."""
+    m = _IG_RE.match(url)
+    if not m:
+        return None
+    code = m.group(1)
+    with http_client() as client:
+        resp = client.get(f"https://www.instagram.com/p/{code}/embed/captioned/")
+    if resp.status_code != 200:
+        return None
+    html = resp.text
+    # The page carries the post as JSON, sometimes escaped once more inside a string.
+    for text in (html, html.replace('\\"', '"')):
+        videos = re.findall(r'"video_url"\s*:\s*"([^"]+)"', text)
+        if videos:
+            break
+    videos = [_unescape_json_str(v) for v in videos]
+    videos = list(dict.fromkeys(v for v in videos if v.startswith("http")))
+    if not videos:
+        return None
+    thumb = None
+    tm = re.search(r'"display_url"\s*:\s*"([^"]+)"', html.replace('\\"', '"'))
+    if tm:
+        thumb = _unescape_json_str(tm.group(1))
+    title = None
+    cm = re.search(r'<div class="Caption"[^>]*>(.*?)</div>', html, re.S)
+    if cm:
+        title = " ".join(re.sub(r"<[^>]+>", " ", cm.group(1)).split())[:140] or None
+    options = [{"id": f"page:{i}", "label": "Video (MP4)" if len(videos) == 1 else f"Video {i + 1} (MP4)",
+                "kind": "video", "media_url": v, "note": "Plays on iPhone"} for i, v in enumerate(videos)]
+    if len(options) > 1:
+        options.insert(0, {"id": "multi:all", "label": f"All {len(options)} videos", "kind": "video",
+                           "media_urls": videos})
+    return {"engine": "instagram-embed", "kind": "single", "title": title or "Instagram video",
+            "thumbnail": thumb, "options": options, "entries": []}
+
+
 def get_info(url: str) -> dict[str, Any]:
     url = check_public_url(url)
     soft_error = None
@@ -488,6 +539,11 @@ def get_info(url: str) -> dict[str, Any]:
     if result and "_error" in result:
         soft_error = result["_error"]
         result = None
+    if not result:
+        try:
+            result = _instagram_info(url)
+        except (httpx.HTTPError, ValueError):
+            result = None
     if not result:
         try:
             result = _tweet_info(url)
@@ -511,6 +567,14 @@ def get_info(url: str) -> dict[str, Any]:
             soft_error
             or "I couldn't find anything to download on that link. It may need a sign-in, be private, or hold no media."
         )
+    # Say plainly when a video link only gave us a picture, instead of quietly offering it.
+    kinds = {o.get("kind") for o in result.get("options") or []}
+    expects_video = bool(_VIDEO_PATH_RE.search(urlparse(url).path)) or result.get("page_type", "").startswith("video")
+    if result.get("engine") == "page" and expects_video and "video" not in kinds:
+        site = _site_name(url).split(".")[0].capitalize() or "This site"
+        result["warning"] = (f"{site} didn't let this server get the video, so only its cover picture is here. "
+                             "Try again in a few minutes; if it keeps happening, the site is blocking this server.")
+    result.pop("page_type", None)
     result["url"] = url
     result["source"] = _site_name(url)
     return result

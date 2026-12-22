@@ -1,0 +1,22 @@
+name: Link smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["app/**", "tests/**", "requirements.txt", ".github/workflows/smoke.yml"]
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - run: python -m tests.smoke

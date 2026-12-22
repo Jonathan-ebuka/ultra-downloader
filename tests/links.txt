@@ -1,0 +1,27 @@
+# One public test link per line. Most come from yt-dlp's own test suite.
+https://www.youtube.com/watch?v=jNQXAC9IVRw
+https://www.youtube.com/watch?v=BaW_jenozKc
+https://www.tiktok.com/@leenabhushan/video/6748451240264420610
+https://www.instagram.com/reel/Chunk8-jurw/
+https://www.instagram.com/p/BQ0eAlwhDrw/
+https://www.pinterest.com/pin/664281013778109217/
+https://www.pinterest.com/pin/1084663891475263837/
+https://www.pinterest.ca/pin/441282463481903715/
+https://twitter.com/starwars/status/665052190608723968
+https://twitter.com/giphz/status/657991469417025536/photo/1
+https://www.facebook.com/radiokicksfm/videos/3676516585958356/
+https://www.reddit.com/r/videos/comments/6rrwyj/that_small_heart_attack/
+https://vimeo.com/56015672
+https://www.dailymotion.com/video/x5kesuj
+https://soundcloud.com/ethmusic/lostin-powers-she-so-heavy
+https://youtube-dl.bandcamp.com/track/youtube-dl-test-song
+https://www.bilibili.com/video/BV13x41117TL
+https://clips.twitch.tv/FaintLightGullWholeWheat
+https://streamable.com/dnd1
+https://imgur.com/A61SaA1
+https://bsky.app/profile/bsky.app/post/3l3vgf77uco2g
+https://rumble.com/vdmum1-moose-the-dog-helps-girls-dig-a-snow-fort.html
+https://shieldfoss.tumblr.com/post/675519763813908480
+https://download.samplelib.com/mp4/sample-5s.mp4
+https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg
+https://commons.wikimedia.org/wiki/File:Example.jpg

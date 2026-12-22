@@ -3,8 +3,8 @@
   "short_name": "Ultra",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f3f1ec",
-  "theme_color": "#f3f1ec",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     { "src": "/static/icon.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/static/icon-180.png", "sizes": "180x180", "type": "image/png" }

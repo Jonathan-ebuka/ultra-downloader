@@ -66,63 +66,43 @@ async function shoot(scheme, name, steps, saved = null, share = false, hist = nu
 
 const find = async (p) => { await p.fill("#url", info.url); await p.click("#go"); await p.waitForSelector(".media"); };
 
-const toFolder = async (p) => { await find(p); await p.locator(".folder").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 140)); await p.waitForTimeout(900); };
-await shoot("light", "12-gallery-light", async (p) => { current = gallery; await toFolder(p); current = info; });
-await shoot("dark", "13-gallery-dark", async (p) => { current = gallery; await toFolder(p); current = info; });
-await shoot("light", "14-x-photos-light", async (p) => { current = tweet; await toFolder(p); current = info; });
-await shoot("light", "15-save-to-photos-light", async (p) => {
-  current = tweet;
-  jobState = { id: "demo", status: "done", progress: 100, file_name: "download.zip", size: 900000,
-    files: [1, 2, 3, 4].map((i) => ({ name: `0${i}-photo.jpg`, size: 220000 })) };
-  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(2200); current = info;
-}, null, true);
-await shoot("dark", "16-save-to-photos-dark", async (p) => {
-  current = tweet;
-  jobState = { id: "demo", status: "done", progress: 100, file_name: "download.zip", size: 900000,
-    files: [1, 2, 3, 4].map((i) => ({ name: `0${i}-photo.jpg`, size: 220000 })) };
-  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(2200); current = info;
-}, null, true);
-await shoot("light", "1-home-light", async () => {});
-await shoot("light", "2-result-light", find);
-await shoot("dark", "3-result-dark", find);
-await shoot("light", "4-downloading-light", async (p) => {
-  jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
-  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
-});
-await shoot("dark", "5-ready-dark", async (p) => {
-  jobState = { id: "demo", status: "done", progress: 100, file_name: "Golden hour over the hills.mp4", size: 18874368 };
-  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
-});
-await shoot("dark", "6-home-dark", async () => {});
+const toGrid = async (p) => { await find(p); await p.locator(".grid4").scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 140)); await p.waitForTimeout(600); };
+const S = { auto: true, save: true, kind: "video", quality: "720", gallery: "all" };
 const now = Date.now();
 const hist = [
   { id: "demo", url: info.url, title: info.title, thumb: "https://example.com/t.jpg", label: "720p MP4", kind: "video", at: now - 4 * 60000 },
   { id: "old1", url: "https://x.com/someone/status/1", title: "Four photos from the weekend market", thumb: "https://example.com/1.jpg", label: "All 4 photos", kind: "image", at: now - 3 * 3600000 },
   { id: "old2", url: "https://soundcloud.com/a/b", title: "Morning set, live from the rooftop", thumb: null, label: "Audio only (MP3)", kind: "audio", at: now - 26 * 3600000 },
 ];
-await shoot("light", "17-history-light", async (p) => { await p.click(".tab[data-tab=history]"); }, null, false, hist);
-await shoot("dark", "18-history-dark", async (p) => { await p.click(".tab[data-tab=history]"); }, null, false, hist);
-await shoot("dark", "19-pill-while-downloading-dark", async (p) => {
+const D = "dark";
+await shoot(D, "1-home", async () => {});
+await shoot(D, "2-auto-row-open", async (p) => { await p.click("#modeRow .head"); }, S);
+await shoot(D, "3-result", find);
+await shoot(D, "4-x-photos", async (p) => { current = tweet; await toGrid(p); current = info; });
+await shoot(D, "5-downloading", async (p) => {
+  jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1500);
+});
+await shoot(D, "6-save-to-photos", async (p) => {
+  current = tweet;
+  jobState = { id: "demo", status: "done", progress: 100, file_name: "download.zip", size: 900000,
+    files: [1, 2, 3, 4].map((i) => ({ name: `0${i}-photo.jpg`, size: 220000 })) };
+  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(2200); current = info;
+}, null, true);
+await shoot(D, "7-settings", async (p) => { await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(700); }, S);
+await shoot(D, "8-settings-quality-open", async (p) => {
+  await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(500); await p.click("#qualityRow .head"); await p.waitForTimeout(500);
+}, S);
+await shoot(D, "9-share-steps", async (p) => {
+  await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(500);
+  await p.click("#shareRow .head"); await p.waitForTimeout(400); await p.locator("#shortcutUrl").scrollIntoViewIfNeeded();
+}, S);
+await shoot(D, "10-recent", async (p) => { await p.click(".tab[data-tab=history]"); }, null, false, hist);
+await shoot(D, "11-bar-while-downloading", async (p) => {
   jobState = { id: "demo", status: "downloading", progress: 64, speed: "4.2MiB/s", eta: 6 };
   await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1200); await p.click("#closeSheet"); await p.waitForTimeout(1500);
 });
-await shoot("light", "20-pill-ready-light", async (p) => {
-  jobState = { id: "demo", status: "downloading", progress: 90, speed: "4.2MiB/s", eta: 1 };
-  await find(p); await p.click("[data-opt='0']"); await p.waitForTimeout(1200); await p.click("#closeSheet");
-  jobState = { id: "demo", status: "done", progress: 100, file_name: "Golden hour.mp4", size: 18874368, files: [{ name: "Golden hour.mp4", size: 18874368 }] };
-  await p.waitForTimeout(1800);
-});
-await shoot("light", "7-settings-light", async (p) => { await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(700); },
-  { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
-await shoot("dark", "8-settings-dark", async (p) => { await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(700); },
-  { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
-await shoot("light", "11-share-steps-light", async (p) => {
-  await p.click(".tab[data-tab=settings]"); await p.waitForTimeout(500);
-  const d = p.locator("#settings details summary"); await d.click(); await d.scrollIntoViewIfNeeded();
-  await p.locator("#shortcutUrl").scrollIntoViewIfNeeded();
-}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
-await shoot("light", "9-auto-on-light", async () => {}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
-await shoot("light", "10-shared-link-autostart", async (p) => {
+await shoot(D, "12-shared-link-autostart", async (p) => {
   jobState = { id: "demo", status: "downloading", progress: 38, speed: "3.1MiB/s", eta: 9 };
   await p.goto(base + "/?url=" + encodeURIComponent(info.url)); await p.waitForSelector(".media"); await p.waitForTimeout(1500);
-}, { auto: true, save: true, kind: "video", quality: "720", gallery: "all" });
+}, S);

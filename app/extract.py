@@ -493,6 +493,10 @@ def get_info(url: str) -> dict[str, Any]:
             raise
         except httpx.HTTPError:
             result = None
+    if result and result.get("kind") == "single" and not result.get("options"):
+        result = None
+    if result and result.get("kind") == "list" and not result.get("entries"):
+        result = None
     if not result:
         raise NothingFound(
             soft_error

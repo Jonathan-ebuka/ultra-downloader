@@ -34,6 +34,8 @@ for url in links:
         if info["kind"] == "list":
             info = get_info(info["entries"][0]["url"])
         opt = pick(info)
+        if not opt:
+            raise RuntimeError(f"{info['engine']} {info['kind']} gave no options")
         job = jobs.create_job(info["url"], opt["id"], opt.get("media_url"))
         while job.status not in ("done", "error") and time.time() - t0 < 240:
             time.sleep(1)
@@ -44,6 +46,13 @@ for url in links:
             ok, detail = False, f"{info['engine']} {opt['id']} download failed: {job.error or job.status}"
     except Exception as exc:  # noqa: BLE001
         ok, detail = False, f"lookup failed: {exc}"
+    if not ok and ("twitter.com" in url or "x.com" in url):
+        try:
+            from app.extract import _tweet_info
+            r = _tweet_info(url)
+            detail += f" [fxtwitter: {'ok ' + str(len(r['options'])) if r else 'no media'}]"
+        except Exception as e:  # noqa: BLE001
+            detail += f" [fxtwitter error: {e}]"
     secs = time.time() - t0
     rows.append((ok, url, detail))
     line = f"{'PASS' if ok else 'FAIL'} {url} | {detail} | {secs:.0f}s"
